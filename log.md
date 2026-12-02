@@ -91,3 +91,17 @@ Commit tag `2.3-labs`. Researched Automation, Logistics, Steel Processing. Elect
   `from fle.env.entities import Lab, Dimensions, TileDimensions` then `Lab(name='lab', position=..., direction=Direction.UP, energy=0, type='lab', dimensions=Dimensions(width=3,height=3), tile_dimensions=TileDimensions(tile_width=3,tile_height=3), prototype=Prototype.Lab, health=1, warnings=[], status=EntityStatus.NORMAL)`.
   `set_research` / `get_research_progress` work fine.
 - Furnace fuel: iron furnaces at (-9..-3,-58) are out of coal again. Leftover: iron 14, copper 39, poles 3, pipe 41.
+
+## 3.1 Prep: resource grind (done; 3.1 build itself NOT started)
+Commit-tagged via auto-saves. Player near (-22,-62). Inventory: 23 electric drills, 24 stone furnaces, 48 inserters, 200 belts, 51 small poles, 1290 coal, 74 iron, 420 copper.
+- **Unlock quirk:** electric-mining-drill needs its own tech: `set_research("electric-mining-drill")` (string; not in Technology enum), 25 red packs. DONE. Labs at (-13.5,20.5/24.5).
+- **Boilers are hand-fed** (10 boilers y=28, x=-7.5+3k). They ran dry once; refilled 5 coal each. Plant needs a coal feed (2.1 leftover).
+- **Coal mine:** 2 electric drills (37.5,-96.5) RIGHT & (41.5,-96.5) LEFT -> iron chest (39.5,-96.5); pole (39.5,-94.5). Chest fills fast (1600 coal).
+- **Temp iron compounding row:** 7 electric drills y=-66.5, x=-0.5,-3.5,...,-18.5 (DOWN) each dropping into a stone furnace at (x+0.5,-64); poles at (-1.5/-7.5/-13.5/-19.5, -64.5). Furnaces fueled 20 coal. REMOVE the furnaces/poles at y=-64.5 when the belt goes in.
+- **Temp copper row:** 5 electric drills y=-76.5, x=-44.5..-32.5, furnaces at (x+0.5,-74), poles (-33.5/-36.5/-42.5,-74.5). Used for copper for 3.2.
+- Sleep() fast-forwards game time a lot (15 s sleep ~ hundreds of plates).
+- **Stone furnace = 0.3125 plates/s**, so 24 of them = 7.5/s, not 15/s. 15/s needs steel furnaces (5.2).
+
+### 3.1 planned layout (not yet built)
+- Belt A y=-64.5, drills north (y=-66.5, DOWN) + south (y=-62.5, UP), x=-18.5..2.5 step 3 (8 per row). Belt B y=-74.5, drills y=-76.5 DOWN and y=-72.5 UP, same x. Poles at y=-68.5/-60.5 and -78.5/-70.5 every 6 tiles. Both belts flow WEST to x=-22.5, merge, south to y=-44, then to the furnace column.
+- Column x -40..-29, y -42..-18: out belt|ins|furnace|ins|ORE belt|ins|furnace|ins|out belt, 12 furnaces per side. Hand-fuel furnaces with coal.
