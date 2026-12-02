@@ -71,3 +71,14 @@ Commit tag pending `2.1-steam-plant`. Bounding box x -10..18, y 16.5..36 (inside
 - **Not done:** "8 Electric Drills on Coal" feeding boilers: needs poles (2.2) and a coal belt. Boilers need manual coal until then.
 - Far Reach seems inactive: placement reach is ~10 tiles, so move_to before each place.
 - Inventory left: pipe 50, coal ~10, stone 10, iron plate 54. Player near (16, 31). Iron furnaces at (-9..-3,-58) were refueled by borrowing coal from their drills.
+
+## 2.2 Power Grid Backbone (done)
+Small electric poles only (medium needs steel + research). All poles on one network (electrical_id 1 at plant, iron, copper, coal, stone).
+- **Plant -> iron trunk:** poles at x=-8.5, y=-52.5 .. 10.5 every 7; last pole (-10.5, 17.5) touches engine (-7.5,19.5). Runs in the 6-tile gap between copper smelting (x<=-10) and steel (x>=0).
+- **Copper -> iron:** auto-placed by connect_entities (dense, ~10 poles): (-33.5,-67.5) .. (-10.5,-58.5). Copper end pole at (-33.5,-67.5).
+- **East trunk:** y=-52.5, x=-1.5, 5.5, 12.5, 19.5, 26.5, 33.5, 40.5, 47.5.
+- **Stone branch:** (54.5,-54.5), (56.5,-58.5).
+- **Coal branch:** x=40.5, y=-59.5, -66.5, -73.5, -80.5, -87.5 (at coal patch edge, next to pinwheel at x 41..45).
+- Next (3.x) mining arrays need extra poles on each patch. Poles left: 4, wood 4, copper plate ~100.
+- Tip: connect_entities on poles spaces them ~3 tiles apart (wasteful); place manually every 7 tiles.
+- Player at about (38.5,-87.5). Plant boilers are still hand-fed coal (~15 each).
