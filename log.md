@@ -151,3 +151,15 @@ Verified by emptying fuel: 4 furnaces (2 per column) refilled to 5 coal from the
 - **Coal:** 2 inserters at (47.5,-8.5) and (47.5,-7.5) tap the power belt P (x=48.5), dropping onto (46.5,-8.5)/(46.5,-7.5); west along y=-8.5 to x=27.5, south on x=26.5. Poles: x=45.5, y=-47.5,-40.5,-33.5,-26.5,-19.5,-12.5,-9.5, tied to the east trunk at (47.5,-52.5). The tap is about 1.6 coal/s max.
 - **Verified:** at y=22 each belt carried only its own item (iron 48 plates on 6 belts, copper 48, coal 24 = one lane).
 - **Next steps:** the bus stops at y=26.5. Power belt P crosses the corridor at y=30.5, so extend with underground belts (enter y=29.5, exit y=31.5) for each bus belt. Iron is a stone-furnace 7.5/s until 5.2.
+
+## 4.1 Automated Red Science (done)
+Commit tag `4.1-red-science`. Bounding box x 30..48, y 5..29 (east of bus, north of power belt P y=30.5, west of P belt x=48.5). Verified: reds ran, labs consumed packs (stone-wall and military finished). Did not measure SPM.
+- **Deviation:** Assembling Machine 1 (not AM2): 3 reds = ~18 SPM, not 20. Upgrade to AM2 when 4.3 mall makes them.
+- **Bus extension:** coal bus end tile (26.5,26.5) removed (it would have fed the copper row). Iron: (24.5,27.5) -> y=28.5 east -> (33.5,28.5) north -> side-loads onto M at (33.5,26.5) from the south. Copper: (25.5,27.5) east y=27.5 -> (31.5,27.5) north -> (31.5,25.5) east -> (33.5,25.5) south, side-loads M from the north. Dummy belt (32.5,26.5).
+- **Mixed belt M** (iron one lane, copper other): (33.5,26.5) east, (34.5,26.5) north up x=34.5 to y=6.5, east along y=6.5 to x=47.5, south along x=47.5 to y=21.5, west along y=21.5 to x=41.5 (end).
+- **Assemblers (AM1):** Gear G (37.5,18.5); Red R1 (37.5,22.5), R2 (37.5,14.5), R3 (41.5,18.5). Belt-feed inserters at x=35.5 (y=14.5/18.5/22.5) and (41.5,20.5). Gear inserters (37.5,20.5) down, (37.5,16.5) up, (39.5,18.5) right.
+- **Labs (6), each red feeds a lab pair:** R1 -> (37.5,24.5) -> L (37.5,26.5) -> (39.5,26.5) -> L (41.5,26.5). R2 -> (37.5,12.5) -> L (37.5,10.5) -> (39.5,10.5) -> L (41.5,10.5). R3 -> (43.5,18.5) -> L (45.5,18.5) -> (45.5,16.5) -> L (45.5,14.5).
+- **Poles:** x=35.5 y=12.5/16.5/20.5/24.5; (39.5,12.5/20.5/24.5); (43.5,16.5/20.5); link (30.5,16.5), (23.5,16.5) to plant pole (17.5,16.5).
+- **Labs are different:** the old labs at (-13.5,20.5/24.5) were moved here. Lab-touching `get_entity` calls were very slow (about 2 min, MCP backgrounds them, then `reconnect()` and they finish). Inventory had to be checked by research completing.
+- Green science (4.2) can extend M-adjacent: iron+copper are on M. Spare space x 30..48, y -5..4.
+- Inventory left: ~470 iron plate, 0 labs, 0 inserters, 2 small poles, ~12 belts.

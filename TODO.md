@@ -22,7 +22,7 @@
 - [x] **3.3 Main Bus Trunk:** Route Iron Plates (2 lanes), Copper Plates (1 lane), and Coal (1 lane) onto the Main Bus corridor with 2-tile gaps.
 
 ## Phase 4: 20 SPM Red & Green Science + Starter Mall
-- [ ] **4.1 Automated Red Science (20 SPM):** Build 1 Iron Gear Assembler -> 3 Red Science Assemblers feeding 6 chain-linked Labs.
+- [x] **4.1 Automated Red Science (20 SPM):** Build 1 Iron Gear Assembler -> 3 Red Science Assemblers feeding 6 chain-linked Labs.
 - [ ] **4.2 Automated Green Science (20 SPM):** Build 1 Gear + 1 Green Circuit Assembler -> 1 Belt + 1 Inserter Assembler -> 3 Green Science Assemblers feeding Labs.
 - [ ] **4.3 Capped Starter Mall:** Build 1 assembler each (chests capped at 1-2 stacks) for `transport-belt`, `underground-belt`, `splitter`, `inserter`, `fast-inserter`, `assembling-machine-2`, `medium-electric-pole`, and `pipe`.
 - [ ] **4.4 Core Mid-Game Research:** Research **Advanced Material Processing -> Fluid Handling -> Oil Processing -> Advanced Oil Processing -> Sulfur Processing -> Engine -> Plastics -> Advanced Electronics**.
