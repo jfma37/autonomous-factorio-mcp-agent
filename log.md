@@ -43,3 +43,11 @@ Coordinates: x grows east, y grows south. Ore is NORTH (y<-49), water SOUTH (y=+
 Open questions for later tasks:
 - The water extent near (-14, 34) is unmeasured, so the power zone may need to shift. Re-verify at 2.1.
 - Oil is ~420 tiles away, so 6.1 will need a long pipe or an outpost.
+
+## 1.1 Self-Fueling Coal Loop (done)
+- 4 Burner Mining Drills in a closed pinwheel on coal. Bounding box x 41..45, y -92..-88 (inside the coal zone 34..53, -102..-82).
+- Centers and facing: (42,-91) RIGHT -> (44,-91) DOWN -> (44,-89) LEFT -> (42,-89) UP -> back to (42,-91). Each drill drops coal into the next one's fuel slot.
+- Verified: after 10 s all four held 50 coal (200 total, full fuel slots) and showed WAITING_FOR_SPACE_IN_DESTINATION. That means the loop is closed and sustaining itself. Do not treat that status as a fault.
+- This is a fuel buffer only; there is no output chest. Coal for other uses comes from electric drills later (2.1).
+- Commit tag: `1.1-coal-loop`.
+- Side effects: hand-mined 20 iron ore, 10 stone, ~10 coal. Player now stands near (43, -86). Inventory is almost empty (wood 2, coal ~2, 1 iron plate).
