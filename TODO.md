@@ -25,7 +25,7 @@
 - [x] **4.1 Automated Red Science (20 SPM):** Build 1 Iron Gear Assembler -> 3 Red Science Assemblers feeding 6 chain-linked Labs.
 - [x] **4.2 Automated Green Science (20 SPM):** Build 1 Gear + 1 Green Circuit Assembler -> 1 Belt + 1 Inserter Assembler -> 3 Green Science Assemblers feeding Labs.
 - [x] **4.3 Capped Starter Mall:** Build 1 assembler each (chests capped at 1-2 stacks) for `transport-belt`, `underground-belt`, `splitter`, `inserter`, `fast-inserter`, `assembling-machine-2`, `medium-electric-pole`, and `pipe`.
-- [ ] **4.4 Core Mid-Game Research:** Research **Advanced Material Processing -> Fluid Handling -> Oil Processing -> Advanced Oil Processing -> Sulfur Processing -> Engine -> Plastics -> Advanced Electronics**.
+- [ ] **4.4 Core Mid-Game Research (PARTIAL, blocked on crude oil, see log.md):** Research **Advanced Material Processing -> Fluid Handling -> Oil Processing -> Advanced Oil Processing -> Sulfur Processing -> Engine -> Plastics -> Advanced Electronics**.
 
 ## Phase 5: Steel Smelting, Furnace Upgrades & Core Circuits
 - [ ] **5.1 Steel Smelting Line (2.8 steel/s):** Build 1x 24-Furnace column fed by 1 dedicated Iron Plate belt -> output Steel onto Main Bus.

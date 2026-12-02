@@ -174,3 +174,10 @@ Commit tags `4.3-mall-built` (842f6efa) and `4.3-mall` (verified). Bbox x 64..79
 - Poles at (69.5/72.5, y), (65.5, y+1), (77.5, y+1), (61.5,-19.5) link to the green block pole (57.5,-19.5); extra (76.5,-5.5), (77.5,2.5).
 - The mall sits last on M2, so it only gets iron/copper left over by science. Everything saturates and stops once the chests are full.
 - Tip: researching waits are slow; `game.speed=10` over RCON plus a Python poll loop (not `sleep`) is a good way to wait. Reset to 4.
+
+## 4.4 Core Mid-Game Research (PARTIAL, blocked, 2026-12-02)
+Researched: advanced-material-processing, engine, fluid-handling, oil-gathering (needed by oil-processing).
+**Blocker:** in this Factorio 2.0 `oil-processing` is a TRIGGER tech (`mine-entity crude-oil`, 1 unit, no packs). It completes only when crude oil is actually mined by a pumpjack. Everything after it is locked behind it: plastics and sulfur-processing (prereq oil-processing), `advanced-circuit` (this is "Advanced Electronics"; prereq plastics). `advanced-oil-processing` additionally needs the `chemical-science-pack` tech (prereqs advanced-circuit and sulfur-processing), which needs BLUE science (6.4 territory). So the sequence cannot finish before a pumpjack runs on oil (6.1).
+- Crude oil is at about (-280.5,-313.5) (~420 tiles away); pumpjack recipe is unlocked by oil-gathering (done). It needs 5 steel, 10 gears, 5 circuits, 10 pipes and power.
+- Option to unblock now: place ONE pumpjack on the oil (far-reach 5000, no walking needed) with a ~56-pole small-pole line from the grid (about 56 poles, cheap). That completes oil-processing, then plastics, sulfur, advanced-circuit can be researched (about 550 red+green units), leaving only advanced-oil-processing for after blue science. Not done: it is part of 6.1.
+- Research tip: `game.forces.player.add_research("name")` over RCON queues techs; `game.speed=10` plus a Python poll loop finishes 300 units in about 2 min. Reset the speed to 4 after.
