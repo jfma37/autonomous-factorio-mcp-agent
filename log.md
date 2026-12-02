@@ -119,3 +119,12 @@ Commit tag `3.2-copper-smelting`.
 - **Smelter (24 stone furnaces):** bbox x -22..-11, y -42..-16. Furnaces x=-19 (left) and x=-14 (right), centers y=-39+2k. Inserters x=-20.5/-17.5 and -15.5/-12.5.
 - **Outputs (copper plates):** belts x=-21.5 and x=-11.5, flowing DOWN from y=-39.5, ending at y=-16.5. With iron outputs (x=-39.5, -29.5) these are the 4 feeds for 3.3.
 - Furnaces hand-fueled (8 coal each); boilers hand-fed. Bootstrap: 100 copper ore hand-mined and hand-smelted to craft the inserters.
+
+## 3.3 Main Bus Trunk (done 2026-12-02)
+Commit tag `3.3-main-bus`. **Bus relocated per the earlier run's design: corridor x 24..30, y -9..27, flowing SOUTH; consumers go EAST of x=31** (the 0.2 bus zone x -8..14 collides with the steam plant x -13..21, y 16..36).
+- **Bus belts (W->E), each ends open at (x, 26.5):** x=24.5 IRON (both lanes), x=25.5 COPPER (both lanes), x=26.5 COAL (one lane), x=27.5 RESERVED, x=28.5..29.5 gap. Deviation: a full belt each instead of lane-sharing (copper+coal would need a crossing).
+- **Iron feed:** left smelter belt x=-39.5 -> y=-13.5 east -> side-loads (-29.5,-13.5); x=-29.5 south to y=-7.5, y=-6.5 east to x=23.5, then x=24.5 south.
+- **Copper feed:** x=-21.5 -> y=-13.5 east -> side-loads (-11.5,-13.5); x=-11.5 south to y=-8.5, y=-7.5 east to x=24.5, then x=25.5 south.
+- **Coal:** 3 electric drills at (38.5, -96.5/-93.5/-90.5) LEFT (a tree blocks (38.5,-99.5)), poles (40.5,-94.5/-100.5). Belt x=36.5 south from y=-99.5 to -8.5, west along y=-8.5 to x=27.5, south on x=26.5. About 1.5 coal/s.
+- Verified at y=25.5: iron plates on both lanes, copper on both lanes, coal on one lane; only one item per belt.
+- Not done (not in 3.3): furnaces and boilers are still hand-fueled; plant belt y=30.5 crosses below the bus end (extend with undergrounds, enter y=29.5/exit y=31.5).
