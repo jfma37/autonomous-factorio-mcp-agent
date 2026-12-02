@@ -61,3 +61,13 @@ All burner. Commit tag `1.2-starter-mines`. Verified plates/stone are being prod
 - **No auto-refuel:** Iron furnaces ran out of fuel by the end. All 8 drills and 6 furnaces need manual coal until electric drills arrive (2.x). Refuel by pulling coal from the 1.1 pinwheel drills with `extract_item` (about 20 each; the loop refills).
 - **API quirk:** `place_entity(furnace, position=drill.drop_position)` snaps to the wrong tile for 2x2 furnaces. Place furnaces at integer centers directly: (drill.x+1, drill.y+2) for DOWN-facing drills, and so on.
 - Player is near (58, -57). Inventory: ~210 iron plates, 0 coal.
+
+## 2.1 Steam Power Plant 1:10:20 (done, plant only)
+Commit tag pending `2.1-steam-plant`. Bounding box x -10..18, y 16.5..36 (inside power zone, west of the bus corridor start).
+- Offshore pump (-11.5, 35.5) facing UP; water pipe runs north to boiler row. Output/input: water in at pump, **electric output = steam engines at y 17..27, no poles yet** (2.2).
+- 10 Boilers facing UP at y=28, x = -7.5 + 3k (k=0..9, -7.5..19.5 -> last at 16.5), chained water through each other.
+- 20 Steam Engines stacked vertically above each boiler: centers (x, 24.5) and (x, 19.5), same x as the boiler.
+- Boilers hold 15 coal each (hand-fed). Verified the last boiler WORKING and the last engine receiving steam.
+- **Not done:** "8 Electric Drills on Coal" feeding boilers: needs poles (2.2) and a coal belt. Boilers need manual coal until then.
+- Far Reach seems inactive: placement reach is ~10 tiles, so move_to before each place.
+- Inventory left: pipe 50, coal ~10, stone 10, iron plate 54. Player near (16, 31). Iron furnaces at (-9..-3,-58) were refueled by borrowing coal from their drills.
