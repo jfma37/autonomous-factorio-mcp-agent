@@ -4,13 +4,25 @@ services:
   factorio_0:
     image: factoriotools/factorio:2.0.73
     platform: ${DOCKER_PLATFORM:-linux/amd64}
-    command: /bin/sh -c 'rm -rf /opt/factorio/data/elevated-rails /opt/factorio/data/quality /opt/factorio/data/space-age && exec  /opt/factorio/bin/x64/factorio --start-server-load-scenario open_world
-      --port 34197 --server-settings /opt/factorio/config/server-settings.json --map-gen-settings
-      /opt/factorio/config/map-gen-settings.json --map-settings /opt/factorio/config/map-settings.json
-      --server-banlist /opt/factorio/config/server-banlist.json --rcon-port 27015
-      --rcon-password "factorio" --server-whitelist /opt/factorio/config/server-whitelist.json
-      --use-server-whitelist --server-adminlist /opt/factorio/config/server-adminlist.json
-      --mod-directory /opt/factorio/mods --map-gen-seed 44340'
+    command:
+    - /bin/sh
+    - -c
+    - |
+      rm -rf /opt/factorio/data/elevated-rails /opt/factorio/data/quality /opt/factorio/data/space-age
+      mkdir -p /factorio/saves
+      if ls /factorio/saves/*.zip >/dev/null 2>&1; then
+        START="--start-server-load-latest"
+      else
+        START="--start-server-load-scenario open_world --map-gen-seed 44340"
+      fi
+      exec /opt/factorio/bin/x64/factorio $$START \
+        --port 34197 --server-settings /opt/factorio/config/server-settings.json \
+        --map-gen-settings /opt/factorio/config/map-gen-settings.json \
+        --map-settings /opt/factorio/config/map-settings.json \
+        --server-banlist /opt/factorio/config/server-banlist.json --rcon-port 27015 \
+        --rcon-password "factorio" --server-whitelist /opt/factorio/config/server-whitelist.json \
+        --use-server-whitelist --server-adminlist /opt/factorio/config/server-adminlist.json \
+        --mod-directory /opt/factorio/mods
     deploy:
       resources:
         limits:
@@ -35,5 +47,8 @@ services:
       type: bind
     - source: ./mods
       target: /opt/factorio/mods
+      type: bind
+    - source: ./saves
+      target: /factorio/saves
       type: bind
 
