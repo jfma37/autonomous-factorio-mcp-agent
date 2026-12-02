@@ -51,3 +51,13 @@ Open questions for later tasks:
 - This is a fuel buffer only; there is no output chest. Coal for other uses comes from electric drills later (2.1).
 - Commit tag: `1.1-coal-loop`.
 - Side effects: hand-mined 20 iron ore, 10 stone, ~10 coal. Player now stands near (43, -86). Inventory is almost empty (wood 2, coal ~2, 1 iron plate).
+
+## 1.2 Starter Iron, Copper & Stone (done)
+All burner. Commit tag `1.2-starter-mines`. Verified plates/stone are being produced.
+- **Iron:** 4 drills at (-10,-60), (-8,-60), (-6,-60), (-4,-60) facing DOWN. Furnaces at (-9,-58), (-7,-58), (-5,-58), (-3,-58). Bounding box x -11..-2, y -61..-57. Furnaces hold ~70 plates each.
+- **Copper:** 2 drills at (-38,-70), (-36,-70) facing DOWN. Furnaces at (-37,-68), (-35,-68). Bounding box x -39..-34, y -71..-67. Placed at x<=-34 to stay out of the iron/copper overlap. Furnaces hold ~50 copper plates each (confirmed copper-plate, not iron).
+- **Stone:** 2 drills facing each other into a chest: (58,-60) RIGHT and (61,-61) LEFT, chest at (59.5,-60.5). Bounding box x 57..62, y -62..-59. Chest already held 400 stone.
+- **Deviation:** The chest is an IRON chest, not wooden, because I had no wood left (it went in as furnace fuel). It holds more, so the effect is harmless.
+- **No auto-refuel:** Iron furnaces ran out of fuel by the end. All 8 drills and 6 furnaces need manual coal until electric drills arrive (2.x). Refuel by pulling coal from the 1.1 pinwheel drills with `extract_item` (about 20 each; the loop refills).
+- **API quirk:** `place_entity(furnace, position=drill.drop_position)` snaps to the wrong tile for 2x2 furnaces. Place furnaces at integer centers directly: (drill.x+1, drill.y+2) for DOWN-facing drills, and so on.
+- Player is near (58, -57). Inventory: ~210 iron plates, 0 coal.
