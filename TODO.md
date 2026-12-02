@@ -18,7 +18,7 @@
 
 ## Phase 3: Electric Mining & 24-Furnace Smelting Columns
 - [ ] (resources gathered, build pending) **3.1 Iron Mining & Smelting (15 plates/s):** Place 30 Electric Drills on Iron merging onto 1 yellow belt -> feed 1x 24-Stone-Furnace split-belt column.
-- [ ] **3.2 Copper Mining & Smelting (15 plates/s):** Place 30 Electric Drills on Copper merging onto 1 yellow belt -> feed 1x 24-Stone-Furnace split-belt column.
+- [x] **3.2 Copper Mining & Smelting (15 plates/s):** Place 30 Electric Drills on Copper merging onto 1 yellow belt -> feed 1x 24-Stone-Furnace split-belt column.
 - [ ] **3.3 Main Bus Trunk:** Route Iron Plates (2 lanes), Copper Plates (1 lane), and Coal (1 lane) onto the Main Bus corridor with 2-tile gaps.
 
 ## Phase 4: 20 SPM Red & Green Science + Starter Mall

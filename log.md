@@ -105,3 +105,15 @@ Commit-tagged via auto-saves. Player near (-22,-62). Inventory: 23 electric dril
 ### 3.1 planned layout (not yet built)
 - Belt A y=-64.5, drills north (y=-66.5, DOWN) + south (y=-62.5, UP), x=-18.5..2.5 step 3 (8 per row). Belt B y=-74.5, drills y=-76.5 DOWN and y=-72.5 UP, same x. Poles at y=-68.5/-60.5 and -78.5/-70.5 every 6 tiles. Both belts flow WEST to x=-22.5, merge, south to y=-44, then to the furnace column.
 - Column x -40..-29, y -42..-18: out belt|ins|furnace|ins|ORE belt|ins|furnace|ins|out belt, 12 furnaces per side. Hand-fuel furnaces with coal.
+
+## 3.2 Copper Mining & Smelting (done, with deviations)
+Bounding boxes: mining x -46..-28, y -85..-60; belt to column x -33..-15, y -49..-48; smelting column x -21..-10, y -42..-8. Verified: all 24 furnaces WORKING, only copper plates on the output belt, output inserters now WAITING_FOR_SPACE (belt backed up, nothing consumes yet).
+- **Drills: 26, not 30.** 4 columns x 7 slots: belt1 x=-40.5 (W drills x=-42.5 RIGHT, E x=-38.5 LEFT), belt2 x=-32.5 (W x=-34.5 RIGHT, E x=-30.5 LEFT), y=-81.5..-63.5 step 3. Two spots, (-42.5,-75.5) and (-42.5,-63.5), refuse placement (unknown blocker). 26 drills = 13 ore/s, far above the 7.5/s that 24 stone furnaces can smelt. I left 2 drills in inventory.
+- **Mixed ore risk:** iron starts about x=-28.5 near y>-62. East drills (x=-30.5) at y=-63.5/-66.5 might touch it; so far only copper-plate seen.
+- **Belt path (one serpentine belt, both lanes):** (-40.5,-62.5) north to (-40.5,-84.5), east to (-32.5,-84.5), south along x=-32.5 to (-32.5,-48.5), east along y=-48.5 to (-15.5,-48.5), south on x=-15.5 as the column ore belt to y=-16.5. 3.1's iron belt must cross it at about (-22.5,-48.5): use underground belts.
+- **Column (12 furnaces per side, 2x2 stone furnaces):** west furnaces x=-18, east x=-13, y=-39..-17 step 2. Input inserters x=-16.5 (west) and x=-14.5 (east); output inserters x=-19.5 and x=-11.5. Output belts x=-20.5 (west) and x=-10.5 (east), flowing south. West belt turns east along y=-13.5 and side-loads into x=-10.5. **OUTPUT: copper plates at (-10.5,-8.5), belt end.**
+- Power: poles at x=-19.5/-16.5/-11.5, y=-38.5+4j (j=0..5). Mining poles at x=-44.5/-36.5/-28.5, y=-80.5..-62.5, plus links (-40.5,-60.5), (-31.5,-60.5). Connected to the grid via (-28.5,-61.5).
+- Furnaces were hand-fueled with 20 coal each; this runs out (about 0.0225 coal/s each). Refuel with `insert_item` until a coal lane exists (3.3).
+- Old temp copper row and burner copper drills (3.1 prep) were removed. Copper plates left: ~920 in inventory.
+- Boilers are still hand-fed (refilled with 25 coal each this session). Plant needs a coal feed.
+- Bug found: `connect_entities` from a belt end to its own start tile is a no-op. Place corner tiles by hand and rotate with `rotate_entity`. Also place the last tile of every manual run.
