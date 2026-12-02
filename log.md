@@ -181,3 +181,11 @@ Researched: advanced-material-processing, engine, fluid-handling, oil-gathering 
 - Crude oil is at about (-280.5,-313.5) (~420 tiles away); pumpjack recipe is unlocked by oil-gathering (done). It needs 5 steel, 10 gears, 5 circuits, 10 pipes and power.
 - Option to unblock now: place ONE pumpjack on the oil (far-reach 5000, no walking needed) with a ~56-pole small-pole line from the grid (about 56 poles, cheap). That completes oil-processing, then plastics, sulfur, advanced-circuit can be researched (about 550 red+green units), leaving only advanced-oil-processing for after blue science. Not done: it is part of 6.1.
 - Research tip: `game.forces.player.add_research("name")` over RCON queues techs; `game.speed=10` plus a Python poll loop finishes 300 units in about 2 min. Reset the speed to 4 after.
+
+## 4.4 update (2026-12-03): oil unblocked, 7 of 8 researched
+Commit tag `4.4-pumpjacks`.
+- **Oil wells:** only 2 exist in the generated area (chunks force-generated within about 140 tiles): (-280.5,-313.5) and (-286.5,-328.5), 300000 each (infinite mod). Pumpjack on each, both WORKING (their output has no pipe yet, so they just fill up; 6.1 adds pipes).
+- **Power line (49 small poles):** from the copper mining pole (-39.5,-77.5) diagonally (5 tiles per step) to (-275.5,-311.5), then (-278.5,-311.5), (-281.5,-317.5), (-283.5,-323.5), (-284.5,-326.5). Verified: same electric network id at both ends. The planner (RCON Lua, `can_place_entity` search) found a clear path with no water or tree trouble.
+- Steel for the pumpjacks (10) came from hand-smelting in the mall's 2 stone furnaces at (82,-12)/(85,-12); about 14 steel left in the character inventory.
+- **Researched:** advanced-material-processing, fluid-handling, oil-gathering, oil-processing (completed by the pumpjacks), sulfur-processing, engine, plastics, advanced-circuit ("Advanced Electronics"), and chemical-science-pack (extra, prerequisite).
+- **Still open:** `advanced-oil-processing` costs 75 red + green + CHEMICAL (blue) science, which cannot be made until the oil, red-circuit and blue-science chain (6.x) exists. Research it as soon as blue packs exist.
