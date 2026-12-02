@@ -79,3 +79,8 @@ Commit tag `2.1-steam-plant`. Bounding box x -13..21, y 16..36. Verified: all 10
 - Boiler fuel inserts failed silently twice (need re-check with get_entity). Reach is ~10 tiles: `move_to` within ~8 tiles before every place/insert.
 - **Iron row grown to 9 burner pairs:** drills at x=-20..-4 step 2 (y=-60, DOWN), furnaces (x+1,-58). A 10th furnace at (-21,-58) has no drill (placement at (-22,-60) failed). Collected ~710 plates. Copper plates collected: ~170.
 - Player near (-4, 14). Inventory: iron plate 279, copper plate 166, stone 300, pipe 8, 1 small pole, 0 coal.
+
+## Far-reach fix (2026-12-02)
+The far-reach mod only sets bonuses on connected `player` objects; FLE's agent is a script-spawned `character`, so it had vanilla reach (build/reach 10, resource 2.7) and `move_to` was needed before every action. Fix, applied over RCON (Option: not persistent, redo after every container restart, together with the chart):
+`/c local f=game.forces.player f.character_build_distance_bonus=5000 f.character_reach_distance_bonus=5000 f.character_resource_reach_distance_bonus=5000`
+Verified from ~75-100 tiles away: `get_entity`, `extract_item`, `insert_item`, `place_entity`, `pickup_entity` and `harvest_resource` all work without `move_to`. Walking is now only needed to carry items (not to act). Item-pickup bonus stays 0.
