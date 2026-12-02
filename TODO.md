@@ -8,7 +8,7 @@
 - [x] **0.2 Factory Zone Reservation:** Define non-overlapping `(x_min..x_max, y_min..y_max)` corridors in `log.md` (with >=6-tile buffers) for Power, Smelting, Main Bus, Production, and Oil.
 
 ## Phase 1: Bootstrap Burner Loop
-- [ ] **1.1 Self-Fueling Coal Loop:** Place 2-4 Burner Mining Drills on Coal facing each other in a closed fuel loop (200+ coal buffer).
+- [x] **1.1 Self-Fueling Coal Loop:** Place 2-4 Burner Mining Drills on Coal facing each other in a closed fuel loop (200+ coal buffer).
 - [ ] **1.2 Starter Iron, Copper & Stone:** Place 4 Burner Drills -> 4 Stone Furnaces on Iron, 2 Burner Drills -> 2 Stone Furnaces on Copper, and 2 Burner Drills -> Wooden Chest on Stone.
 
 ## Phase 2: Steam Power & First Research
