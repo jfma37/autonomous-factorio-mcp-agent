@@ -93,3 +93,11 @@ Commit tag `2.2-power-backbone`. Small poles only. Verified over RCON: all 36 po
 - **Coal branch:** x=40.5, y=-59.5, -66.5, -73.5, -80.5, -87.5 (next to the pinwheel at x 41..45).
 - **Copper branch:** y=-52.5 at x=-15.5, -21.5, -27.5, then (-27.5,-59.5), (-30.5,-65.5). x=-21.5 (not -22.5) so it does not collide with the future iron belt on x=-22.5.
 - Used 36 poles; ~10 left, wood ~30, copper plates ~160. Mining arrays (3.x) need their own poles on each patch.
+
+## 2.3 Starter Research Lab (done, rebuilt 2026-12-02)
+Commit tag `2.3-labs`. Verified: Automation, Logistics, Steel Processing, Electronics all report "already researched" (Electronics was pre-researched).
+- 2 Labs at (-13.5, 20.5) and (-13.5, 24.5), west of the steam plant, powered by pole (-11.5, 22.5) (links to (-10.5,17.5)). Temporary home outside the science zone: labs are 3x3 and can be picked up and moved (4.1 moves them).
+- Hand-crafted ~140 red packs total. Lab quirks as before: `place_entity(Lab)` raised nothing this time; empty labs fail `get_entity`, so build the Lab object manually to `insert_item` (works).
+- `craft_item(Lab, 2)` failed once with "missing ingredients - iron-gear-wheel x4": craft the gears/circuits/belts first, then the lab.
+- `get_research_progress` returns the list of REMAINING pack costs (`[]` = finished). `set_research` on an already-finished tech raises "already researched". Calling `set_research` on another tech switches research mid-way: do one tech at a time.
+- Collected ~1000 iron + 170 copper plates remotely (far-reach fix) from the burner rows and refueled them. Remaining inventory: iron plate 893, copper 115, stone 300, wood 28, coal 32, small poles 9, belts 8, circuits 20.
