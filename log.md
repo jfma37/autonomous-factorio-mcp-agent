@@ -117,3 +117,15 @@ Bounding boxes: mining x -46..-28, y -85..-60; belt to column x -33..-15, y -49.
 - Old temp copper row and burner copper drills (3.1 prep) were removed. Copper plates left: ~920 in inventory.
 - Boilers are still hand-fed (refilled with 25 coal each this session). Plant needs a coal feed.
 - Bug found: `connect_entities` from a belt end to its own start tile is a no-op. Place corner tiles by hand and rotate with `rotate_entity`. Also place the last tile of every manual run.
+
+## 3.1 Iron Mining & Smelting (done, with deviations)
+Bounding boxes: mining x -21..4, y -80..-61; belt x -35..-22, y -75..-44; smelting column x -40..-29, y -42..-8. Verified: all 24 furnaces WORKING, only iron plates on the output belt (136 on belt, furnaces hold 26-39 each), output backed up because nothing consumes it yet.
+- **Drills: 30** in four rows. Belt A y=-64.5: north row y=-66.5 DOWN x=-18.5..2.5 (8), south row y=-62.5 UP x=-18.5..2.5 (8). Belt B y=-74.5: south row y=-72.5 UP and north row y=-76.5 DOWN, x=-18.5..-0.5 (7 each). Belts flow WEST to x=-22.5, then south. Belt A side-loads onto the x=-22.5 belt at y=-64.5.
+- **Belt path:** x=-22.5 south to y=-50.5, underground (-22.5,-49.5)->(-22.5,-47.5) under the copper belt at y=-48.5, south to y=-44.5, west along y=-44.5 to x=-34.5, then south on x=-34.5 as the column ore belt to y=-16.5.
+- **Column:** furnaces x=-37 (W) and x=-32 (E), y=-39..-17 step 2. Input inserters x=-35.5/-33.5, output inserters x=-38.5/-30.5. Out belts x=-39.5 (turns east along y=-13.5 and side-loads) and x=-29.5. **OUTPUT: iron plates at (-29.5,-8.5), belt end.**
+- Poles: column x=-38.5/-35.5/-30.5, y=-38.5+4j; link (-25.5,-38.5) to the copper column. Mining: y=-79.5/-69.5/-60.5 at x=-17.5/-11.5/-5.5/0.5, links (-20.5,-66.5/-71.5/-77.5).
+- 24 stone furnaces = 7.5 plates/s. Furnaces hand-fueled with 20 coal each. The 30 drills mine 15 ore/s; the rest backs up. 5.2 steel furnaces doubles output.
+- Removed: temp iron furnaces/poles at y=-64, all burner iron drills and furnaces.
+### Important fixes found this session
+- **Power plant only half works:** only the engine at (-7.5,19.5) touched a pole, so the whole factory ran on 0.9 MW and drills showed NO_POWER. Added poles at y=16.5, x=-6.5,-0.5,5.5,11.5,17.5, covering the 10 TOP-row engines (9 MW). The 10 bottom-row engines at y=24.5 have no pole coverage (engines are adjacent, no gap); they would need rebuilding with a pole gap. Boiler k=0 was also out of fuel (refilled 20).
+- **Underground belt placement:** `place_entity(UndergroundBelt, direction=D)` makes an INPUT. For the exit, place it with the OPPOSITE direction (UP for a DOWN flow), then `rotate_entity(b, Direction.DOWN)`: result is output, direction DOWN, paired (`connected_to` set). `connect_entities` with UndergroundBelt did not place any.
