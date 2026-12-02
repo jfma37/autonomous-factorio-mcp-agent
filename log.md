@@ -47,3 +47,4 @@ Open questions for later tasks:
 - The water extent near (-14, 34) is unmeasured, so the power zone may need to shift. Re-verify at 2.1.
 - Oil is ~420 tiles away, so 6.1 will need a long pipe or an outpost.
 - 0.2 re-applied after world reset (2026-12-02); bus later relocated to x 24..30, consumers east of x=31 (see reference_log 3.3).
+- **Save pitfall (2026-12-02):** `game.server_save` CRASHES the server while FLE is initialized ("Cannot serialise lua functions": FLE keeps functions in `storage`). The crash restarts the container from the latest save and FLE then needs `/mcp` reconnect (reconnect() is not enough). Use the stash helper (`scratchpad/save.py save <name>`) which moves functions out of `storage` for the save, then restores them. Lost ~15 min of 1.1 progress to this once.
