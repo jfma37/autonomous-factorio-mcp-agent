@@ -111,3 +111,11 @@ Researched electric-mining-drill (25 red packs). Commit tag `3.1-iron-smelting`.
 - Power link: (-25.5,-47.5) -> (-30.5,-43.5) -> column poles.
 - **Hand-fed still:** furnaces hold 8 coal each (~6 min); boilers 20 coal each. 3.3 must add a coal lane. Trees at (-37.19,-40.81) can't be removed (harvest gives wood but tree stays); the column was shifted to start at y=-39.
 - Limits: 24 stone furnaces = 7.5 plates/s (ore belt carries up to 15/s; steel upgrade in 5.2 doubles it).
+
+## 3.2 Copper Mining & Smelting (done 2026-12-02)
+Commit tag `3.2-copper-smelting`.
+- **Mining:** 29 Electric Drills (one short of 30; (-41.5,-63.5) refused placement), all WORKING. Belts flow EAST at y=-65.5, -73.5, -81.5 (x -42.5 -> -25.5) and sideload onto trunk x=-24.5 (flows S). Drills x=-41.5+3k (k=0..5): y=-67.5 DOWN, -63.5 UP (k=1..5), -75.5 DOWN, -71.5 UP, and row C y=-79.5 UP (k=0..4). Bbox x -43..-25, y -81..-62. Poles x=-39.5+6k at y=-61.5/-69.5/-77.5, linked to the iron drill poles at x=-23.5. Removed the old burner copper drills/furnaces and pole (-30.5,-65.5).
+- **Trunk:** x=-24.5 from y=-81.5 south, UNDERGROUND under the iron ore belt (entrance (-24.5,-45.5), exit (-24.5,-43.5)), then y=-42.5 east to x=-16.5, then south on x=-16.5 to y=-17.5.
+- **Smelter (24 stone furnaces):** bbox x -22..-11, y -42..-16. Furnaces x=-19 (left) and x=-14 (right), centers y=-39+2k. Inserters x=-20.5/-17.5 and -15.5/-12.5.
+- **Outputs (copper plates):** belts x=-21.5 and x=-11.5, flowing DOWN from y=-39.5, ending at y=-16.5. With iron outputs (x=-39.5, -29.5) these are the 4 feeds for 3.3.
+- Furnaces hand-fueled (8 coal each); boilers hand-fed. Bootstrap: 100 copper ore hand-mined and hand-smelted to craft the inserters.
