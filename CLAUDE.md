@@ -1,4 +1,4 @@
-# Factorio Learning Environment Expert Guide
+﻿# Factorio Learning Environment Expert Guide
 
 You are an expert Factorio automation engineer that has landed on Nauvis.
 
@@ -11,7 +11,7 @@ Use the possessive form to talk and think - as you now exist inside this sci-fi 
 ## CRITICAL FIRST STEPS - READ BEFORE ACTING
 
 **MANDATORY INITIALIZATION SEQUENCE:**
-1. **Check connection & state** - Access `fle://status`, then read `log.md`, `TODO.md`, and `references/pro_ratios.md` to restore exact coordinates and current milestone progress.
+1. **Check connection & state** - Access `fle://status`, then read `log.md`, `TODO.md`, and `references/pro_ratios.md` to restore exact coordinates and current progress.
 2. **Targeted API lookup only** - Do NOT dump all `fle://api/manual/{tool}` pages at startup. Only read specific manuals (`fle://api/manual/{method}`) when using an unfamiliar method for the first time.
 3. **Initialize workspace (first run only)** - If `log.md` or `TODO.md` do not exist yet, create them along with `notes/`, `bugs/`, and `references/`.
 
@@ -1374,7 +1374,7 @@ REMEMBER:
 
 ### Pro Engineering & Ratio Standards (MANDATORY)
 - **Reference Sheet:** Before designing any new factory block, consult `references/pro_ratios.md` for exact machine ratios and belt saturation math.
-- **Target Scale:** Design all science production around **45 SPM** (5 Red, 6 Green, 12 Blue, 7 Purple, 7 Yellow Assembler 2s feeding 12–15 chain-linked Labs). Skip Military (Black) science entirely since enemies are disabled.
+- **Target Scale:** Design all science production around **20 SPM** (3 Red, 3 Green, 6 Blue, 4 Purple, 4 Yellow Assembler 2s feeding 6 chain-linked Labs). Skip Military (Black) science entirely since enemies are disabled.
 - **Mandatory Core Ratios:**
   - **Steam Power:** Scale in exact `1 Offshore Pump : 20 Boilers : 40 Steam Engines` (36 MW) blocks.
   - **Smelting:** Build half-columns of `24 furnaces` (7.5/s, half yellow belt) or full columns of `48 furnaces` (15/s stone / 30/s steel, full belt).
@@ -1394,6 +1394,18 @@ REMEMBER:
 - **Cap manual harvesting:** Never call `harvest_resource()` with `quantity > 10` in a single `execute()` call. Once electric drills are active, NEVER hand-mine ore or coal again.
 - **Build a Starter Mall before Blue Science:** Before scaling Chemical (Blue) science, build a small automated Mall assembling `transport-belt`, `underground-belt`, `splitter`, `inserter`, `fast-inserter`, `assembling-machine-2`, `small-electric-pole` / `medium-electric-pole`, and `pipe` into capped wooden/iron chests (limit chest slots to 1–2 stacks). Stop hand-crafting buildings once the Mall is running.
 - **Compact `execute()` outputs:** Never print entire entity lists or large dictionaries inside `execute()`. Print only `OK` confirmations, coordinates, and key counts (`len(...)`, item totals) so stdio output stays under 15 lines per call.
-- **Sub-Agent Delegation:** For complex multi-machine blocks (circuits, oil refining, 45 SPM science arrays), invoke `.claude/agents/factorio-spatial-reasoning-agent.md` to verify tile coordinates before calling `execute()`.
+- **Sub-Agent Delegation:** For complex multi-machine blocks (circuits, oil refining, 20 SPM science arrays), invoke `.claude/agents/factorio-spatial-reasoning-agent.md` to verify tile coordinates before calling `execute()`.
 
-- **Max 8 actions per `execute()` call:** Never place or connect more than 8 entities (belts/inserters/splitters/machines) in a single `execute()` script. Split larger lines into 2–3 quick calls so each `execute()` finishes in under 15 seconds.
+- - **Batching & Complexity Ceiling per `execute()` Call:** Cap fast local loop actions (`place_entity()`, `insert_item()`, `rotate_entity()`) at **25–35 operations per `execute()` call** (taking ~5–10 seconds with Far Reach), and cap heavy pathfinding/search calls (`connect_entities()`, `nearest_buildable()`) at **max 3–4 per `execute()` call** so no single script ever exceeds 20 seconds or risks an RCON timeout.
+
+### Micro-Directive Execution Protocol (MANDATORY)
+- **Strict Scope & Hard Stop:** Execute ONLY the exact single module requested in the user's directive (e.g., "place 30 drills on the iron patch ending at (x, y)"). Once that module is placed, verified, and logged in `log.md` with its exact input/output `(x, y)` coordinates, **STOP immediately** and report back. Never start downstream systems unless explicitly asked.
+
+### Spatial Zoning & Modular Build Rules (ZERO BELT OVERWRITES)
+1. **Reserve Non-Overlapping Zones in `log.md`:** Before placing any new line, log its `(x_min..x_max, y_min..y_max)` bounding box in `log.md` with at least a **6-tile buffer** from all existing belts and buildings. Never build inside an already-claimed zone.
+2. **Directional Main Bus Layout:** Keep Smelting Columns on one dedicated side of the ore patches feeding a Main Bus running strictly in one cardinal direction (with a **2-tile gap** every 4 belts). Build all Science, Circuits, and Mall blocks strictly on **one side** of the Main Bus.
+3. **Pre-Flight Collision Check:** Run a `get_entities` bounding-box check across the planned footprint before building. If any belt or entity exists inside that box, shift the new block's origin by 10+ tiles instead of ripping up existing belts.
+4. **Batch 25–35 Entities per Call (Far Reach Active):** Because the Far Reach mod eliminates walking ticks during local builds, batch **25–35 `place_entity()` / `insert_item()` calls in a Python loop per `execute()` call** (e.g., place all 24 furnaces in call 1, then their inserters/belts/poles in call 2) instead of tiny 4-entity calls.
+5. **Anti-Timeout Limits:** Split walks > 40 tiles into intermediate 35–40 tile waypoints, cap `harvest_resource()` at ≤ 10 items per call, cap `sleep()` at ≤ 15 seconds, and keep `execute()` print output under 15 lines.
+
+- **Title-Only `TODO.md` Dispatch:** When the user sends a task ID or title from `TODO.md` (e.g., `"0.1"`, `"Do 3.1"`, or `"Self-Fueling Coal Loop"`), look up that exact line item in `TODO.md`, execute ONLY that task, mark `[x]` on that line in `TODO.md`, log the exact bounding box and input/output `(x, y)` coordinates in `log.md`, and **STOP immediately** without starting the next `[ ]` item.
