@@ -12,7 +12,7 @@
 - [x] **1.2 Starter Iron, Copper & Stone:** Place 4 Burner Drills -> 4 Stone Furnaces on Iron, 2 Burner Drills -> 2 Stone Furnaces on Copper, and 2 Burner Drills -> Wooden Chest on Stone.
 
 ## Phase 2: Steam Power & First Research
-- [ ] **2.1 1:10:20 Steam Power Plant (18 MW):** Place 1 Offshore Pump -> 10 Boilers -> 20 Steam Engines, fed by 8 Electric Drills on Coal once powered.
+- [x] **2.1 1:10:20 Steam Power Plant (18 MW):** Place 1 Offshore Pump -> 10 Boilers -> 20 Steam Engines, fed by 8 Electric Drills on Coal once powered.
 - [ ] **2.2 Power Grid Backbone:** Run Medium/Small Electric Poles from Steam Power to Iron, Copper, Coal, and Stone patches.
 - [ ] **2.3 Starter Research Lab:** Place 2 Labs powered by grid, craft initial Red Science packs, and research **Automation -> Logistics -> Steel Processing -> Electronics**.
 

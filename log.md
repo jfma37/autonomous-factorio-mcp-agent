@@ -69,3 +69,13 @@ All burner, commit tag `1.2-starter-mines`. Verified: iron furnaces hold iron pl
 - The bootstrap drill/furnaces from 1.1 were picked up and reused here (no leftovers on the iron patch except this row).
 - **No auto-refuel:** every drill/furnace has ~5-10 coal; refill by `extract_item` from the 1.1 pinwheel (about 25 each, loop refills). `insert_item` occasionally leaves an entity unfueled: always verify status afterwards.
 - Player near (59,-58). Inventory: coal 15, stone 10, iron plate 8, wood 3. Plates to collect from furnaces: iron ~58 each, copper ~48 each.
+
+## 2.1 Steam Power Plant 1:10:20 (done, plant only; rebuilt 2026-12-02)
+Commit tag `2.1-steam-plant`. Bounding box x -13..21, y 16..36. Verified: all 10 boilers FULL_OUTPUT (hold 7-8 coal), all 20 engines WORKING (steam 200 @165C).
+- Offshore pump placed at (-12.5, 34.5) UP (it snapped from the requested (-11.5,35.5)); output (-12.5,33.5). Pipes: x=-12.5 from y=33.5 to 28.5, then y=28.5 x=-11.5..-9.5 into boiler 0's left connection (-9.5,28.5).
+- 10 Boilers UP at y=28, x=-7.5+3k (k=0..9 -> -7.5..19.5), water chains boiler-to-boiler.
+- **Improvement over the lost run:** engines are NOT contiguous. Bottom row (x, 24.5) (y 22..27), TOP row at (x, **18.5**) (y 16..21), with a pipe at (x, 21.5) joining each pair and **small poles at (x+1, 21.5) for k=0,2,4,6,8: (-6.5, -0.5, 5.5, 11.5, 17.5; 21.5)**. Each pole touches two engine columns, so ALL 20 engines (18 MW) are covered. These poles are not yet connected to any grid (2.2).
+- **Still hand-fed:** boilers have no coal belt (the "8 electric drills on coal" part needs electric drills + poles; 3.x/automated coal supply). Boilers hold ~8 coal each; a loaded plant burns far more. Refuel by `extract_item` from the 1.1 pinwheel.
+- Boiler fuel inserts failed silently twice (need re-check with get_entity). Reach is ~10 tiles: `move_to` within ~8 tiles before every place/insert.
+- **Iron row grown to 9 burner pairs:** drills at x=-20..-4 step 2 (y=-60, DOWN), furnaces (x+1,-58). A 10th furnace at (-21,-58) has no drill (placement at (-22,-60) failed). Collected ~710 plates. Copper plates collected: ~170.
+- Player near (-4, 14). Inventory: iron plate 279, copper plate 166, stone 300, pipe 8, 1 small pole, 0 coal.
