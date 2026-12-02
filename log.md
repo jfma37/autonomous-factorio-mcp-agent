@@ -48,3 +48,15 @@ Open questions for later tasks:
 - Oil is ~420 tiles away, so 6.1 will need a long pipe or an outpost.
 - 0.2 re-applied after world reset (2026-12-02); bus later relocated to x 24..30, consumers east of x=31 (see reference_log 3.3).
 - **Save pitfall (2026-12-02):** `game.server_save` CRASHES the server while FLE is initialized ("Cannot serialise lua functions": FLE keeps functions in `storage`). The crash restarts the container from the latest save and FLE then needs `/mcp` reconnect (reconnect() is not enough). Use the stash helper (`scratchpad/save.py save <name>`) which moves functions out of `storage` for the save, then restores them. Lost ~15 min of 1.1 progress to this once.
+
+## Infra notes (2026-12-02, session 2)
+- **Autosave kills the server.** Factorio's autosave runs `level::on_save()`, which errors "Cannot serialise lua functions" (FLE keeps functions in `storage`), quits the server, and docker reloads an old autosave. Fixed by `autosave_interval: 0` in `config/server-settings.json`. Do NOT use `game.server_save`, `/server-save`, or autosave while FLE is up.
+- **Checkpoints:** use the MCP `commit(tag_name=..., message=...)` tool (entity-level, does not crash). `restore(tag)` brings it back.
+- After any container restart: run `/mcp` (reconnect() alone does not re-init FLE), then chart the area: RCON `/c game.forces.player.chart(game.surfaces[1], {{-120,-120},{120,120}}) game.speed=4`. Without charting, `nearest()` finds nothing.
+- Position printed by `player_location` lags one call behind `move_to`. `harvest_resource` needs the player standing on/next to the tile (far-reach does not apply to harvesting).
+- A burner drill drops ore on the ground at once; place the furnace BEFORE the drill, or pick up the ground item first.
+
+## 1.1 Self-Fueling Coal Loop (done, rebuilt 2026-12-02)
+- 4 Burner Drills, bounding box x 41..45, y -92..-88. Centers/facing: (42,-91) RIGHT -> (44,-91) DOWN -> (44,-89) LEFT -> (42,-89) UP.
+- Verified: each holds 50 coal (200 total), all WAITING_FOR_SPACE_IN_DESTINATION (= closed loop working). Commit tag `1.1-coal-loop`.
+- Temp: 1 burner drill (-12,-51) DOWN -> stone furnace (-11,-49), and a hand-fed furnace (-8,-49) on iron (bootstrap; part of 1.2).
