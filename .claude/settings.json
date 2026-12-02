@@ -1,3 +1,19 @@
 ﻿{
-  "hooks": {}
+  "env": {
+    "MCP_TIMEOUT": "600000",
+    "MCP_TOOL_TIMEOUT": "600000"
+  },
+  "hooks": {
+    "Stop": [
+      {
+        "matcher": ".*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": ".venv/Scripts/python.exe .claude/hooks/auto_push.py"
+          }
+        ]
+      }
+    ]
+  }
 }
