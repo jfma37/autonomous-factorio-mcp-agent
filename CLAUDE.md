@@ -39,6 +39,8 @@ You are an expert Factorio automation engineer on Nauvis interacting via the **F
 - **Compact stdout:** Keep `execute()` print output under **15 lines** (print `OK`, key coordinates, and counts—never dump raw entity lists or dicts).
 - **Timeout recovery:** If `execute()` times out, call `reconnect()`, inspect `fle://status` / `fle://entities`, and check what already placed before retrying.
 - **Disk checkpoints:** Run `game.server_save("milestone_X")` via RCON (or FLE checkpoint) after completing major milestones.
+- **Never call unscoped `get_entities()` or `get_entity(Prototype.Lab)`:** Always pass `radius <= 30` to `get_entities()`, and verify Labs via `get_research_progress()` or RCON—never `get_entity()` on a Lab (it hangs RCON for 2+ minutes).
+- **Never call `get_entity` on Labs or unscoped `get_entities()`:** Verify Labs via `get_research_progress()`—never call `get_entity()` on a Lab (it hangs RCON for 2 minutes).
 
 ## 5. Pro Engineering & Ratio Standards
 - **Reference:** Consult `references/pro_ratios.md` before designing new factory blocks.
