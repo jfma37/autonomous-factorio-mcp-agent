@@ -14,7 +14,7 @@
 ## Phase 2: Steam Power & First Research
 - [x] **2.1 1:10:20 Steam Power Plant (18 MW):** Place 1 Offshore Pump -> 10 Boilers -> 20 Steam Engines, fed by 8 Electric Drills on Coal once powered.
 - [x] **2.2 Power Grid Backbone:** Run Medium/Small Electric Poles from Steam Power to Iron, Copper, Coal, and Stone patches.
-- [ ] **2.3 Starter Research Lab:** Place 2 Labs powered by grid, craft initial Red Science packs, and research **Automation -> Logistics -> Steel Processing -> Electronics**.
+- [x] **2.3 Starter Research Lab:** Place 2 Labs powered by grid, craft initial Red Science packs, and research **Automation -> Logistics -> Steel Processing -> Electronics**.
 
 ## Phase 3: Electric Mining & 24-Furnace Smelting Columns
 - [ ] **3.1 Iron Mining & Smelting (15 plates/s):** Place 30 Electric Drills on Iron merging onto 1 yellow belt -> feed 1x 24-Stone-Furnace split-belt column.
