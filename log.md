@@ -101,3 +101,13 @@ Commit tag `2.3-labs`. Verified: Automation, Logistics, Steel Processing, Electr
 - `craft_item(Lab, 2)` failed once with "missing ingredients - iron-gear-wheel x4": craft the gears/circuits/belts first, then the lab.
 - `get_research_progress` returns the list of REMAINING pack costs (`[]` = finished). `set_research` on an already-finished tech raises "already researched". Calling `set_research` on another tech switches research mid-way: do one tech at a time.
 - Collected ~1000 iron + 170 copper plates remotely (far-reach fix) from the burner rows and refueled them. Remaining inventory: iron plate 893, copper 115, stone 300, wood 28, coal 32, small poles 9, belts 8, circuits 20.
+
+## 3.1 Iron Mining & Smelting (done 2026-12-02)
+Researched electric-mining-drill (25 red packs). Commit tag `3.1-iron-smelting`.
+- **Mining:** 30 Electric Drills, all WORKING. Row A belt y=-65.5 (x 2.5 -> -21.5, flows W, sideloads onto trunk), drills at y=-67.5 (DOWN) and -63.5 (UP), x=-18.5+3k (k=0..7). Row B belt y=-73.5 (x -0.5 -> -22.5), drills y=-75.5 (DOWN) and -71.5 (UP), x=-18.5+3k (k=0..6). Bbox x -20..4, y -77..-62. Poles at y=-61.5/-69.5/-77.5, x=-17.5+6k, plus (-23.5,-61.5/-68.5/-75.5).
+- **Ore trunk:** x=-22.5 from y=-73.5 south to -44.5, then west along y=-44.5 to x=-34.5, then south to y=-17.5. (Removed burner drill at (-22,-60) for the trunk; its furnace (-21,-58) is idle.)
+- **Smelter (24 stone furnaces):** bbox x -40..-29, y -42..-16. Ore belt x=-34.5. Left furnaces x=-37, right x=-32, centers y=-39+2k (k=0..11). Input inserters x=-35.5/-33.5, output inserters x=-38.5/-30.5.
+- **Outputs (plates):** belts x=-39.5 and x=-29.5, flowing DOWN from y=-39.5, currently ending at y=-16.5 (input for 3.3 bus trunk; extend from there).
+- Power link: (-25.5,-47.5) -> (-30.5,-43.5) -> column poles.
+- **Hand-fed still:** furnaces hold 8 coal each (~6 min); boilers 20 coal each. 3.3 must add a coal lane. Trees at (-37.19,-40.81) can't be removed (harvest gives wood but tree stays); the column was shifted to start at y=-39.
+- Limits: 24 stone furnaces = 7.5 plates/s (ore belt carries up to 15/s; steel upgrade in 5.2 doubles it).
