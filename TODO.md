@@ -5,24 +5,24 @@
 
 ## Phase 0: Terrain Survey & Zone Allocation
 - [x] **0.1 Resource & Water Scan:** Inspect starting radius (50 tiles) via `fle://entities` and `get_resource_patch` to log exact `(x, y)` coordinates of Iron, Copper, Coal, Stone, and Water.
-- [x] **0.2 Factory Zone Reservation:** Define non-overlapping `(x_min..x_max, y_min..y_max)` corridors in `log.md` (with >=6-tile buffers) for Power, Smelting, Main Bus, Production, and Oil.
+- [ ] **0.2 Factory Zone Reservation:** Define non-overlapping `(x_min..x_max, y_min..y_max)` corridors in `log.md` (with >=6-tile buffers) for Power, Smelting, Main Bus, Production, and Oil.
 
 ## Phase 1: Bootstrap Burner Loop
-- [x] **1.1 Self-Fueling Coal Loop:** Place 2-4 Burner Mining Drills on Coal facing each other in a closed fuel loop (200+ coal buffer).
-- [x] **1.2 Starter Iron, Copper & Stone:** Place 4 Burner Drills -> 4 Stone Furnaces on Iron, 2 Burner Drills -> 2 Stone Furnaces on Copper, and 2 Burner Drills -> Wooden Chest on Stone.
+- [ ] **1.1 Self-Fueling Coal Loop:** Place 2-4 Burner Mining Drills on Coal facing each other in a closed fuel loop (200+ coal buffer).
+- [ ] **1.2 Starter Iron, Copper & Stone:** Place 4 Burner Drills -> 4 Stone Furnaces on Iron, 2 Burner Drills -> 2 Stone Furnaces on Copper, and 2 Burner Drills -> Wooden Chest on Stone.
 
 ## Phase 2: Steam Power & First Research
-- [x] **2.1 1:10:20 Steam Power Plant (18 MW):** Place 1 Offshore Pump -> 10 Boilers -> 20 Steam Engines, fed by 8 Electric Drills on Coal once powered.
-- [x] **2.2 Power Grid Backbone:** Run Medium/Small Electric Poles from Steam Power to Iron, Copper, Coal, and Stone patches.
-- [x] **2.3 Starter Research Lab:** Place 2 Labs powered by grid, craft initial Red Science packs, and research **Automation -> Logistics -> Steel Processing -> Electronics**.
+- [ ] **2.1 1:10:20 Steam Power Plant (18 MW):** Place 1 Offshore Pump -> 10 Boilers -> 20 Steam Engines, fed by 8 Electric Drills on Coal once powered.
+- [ ] **2.2 Power Grid Backbone:** Run Medium/Small Electric Poles from Steam Power to Iron, Copper, Coal, and Stone patches.
+- [ ] **2.3 Starter Research Lab:** Place 2 Labs powered by grid, craft initial Red Science packs, and research **Automation -> Logistics -> Steel Processing -> Electronics**.
 
 ## Phase 3: Electric Mining & 24-Furnace Smelting Columns
-- [x] **3.1 Iron Mining & Smelting (15 plates/s):** Place 30 Electric Drills on Iron merging onto 1 yellow belt -> feed 1x 24-Stone-Furnace split-belt column.
-- [x] **3.2 Copper Mining & Smelting (15 plates/s):** Place 30 Electric Drills on Copper merging onto 1 yellow belt -> feed 1x 24-Stone-Furnace split-belt column.
-- [x] **3.3 Main Bus Trunk:** Route Iron Plates (2 lanes), Copper Plates (1 lane), and Coal (1 lane) onto the Main Bus corridor with 2-tile gaps.
+- [ ] **3.1 Iron Mining & Smelting (15 plates/s):** Place 30 Electric Drills on Iron merging onto 1 yellow belt -> feed 1x 24-Stone-Furnace split-belt column.
+- [ ] **3.2 Copper Mining & Smelting (15 plates/s):** Place 30 Electric Drills on Copper merging onto 1 yellow belt -> feed 1x 24-Stone-Furnace split-belt column.
+- [ ] **3.3 Main Bus Trunk:** Route Iron Plates (2 lanes), Copper Plates (1 lane), and Coal (1 lane) onto the Main Bus corridor with 2-tile gaps.
 
 ## Phase 4: 20 SPM Red & Green Science + Starter Mall
-- [x] **4.1 Automated Red Science (20 SPM):** Build 1 Iron Gear Assembler -> 3 Red Science Assemblers feeding 6 chain-linked Labs.
+- [ ] **4.1 Automated Red Science (20 SPM):** Build 1 Iron Gear Assembler -> 3 Red Science Assemblers feeding 6 chain-linked Labs.
 - [ ] **4.2 Automated Green Science (20 SPM):** Build 1 Gear + 1 Green Circuit Assembler -> 1 Belt + 1 Inserter Assembler -> 3 Green Science Assemblers feeding Labs.
 - [ ] **4.3 Capped Starter Mall:** Build 1 assembler each (chests capped at 1-2 stacks) for `transport-belt`, `underground-belt`, `splitter`, `inserter`, `fast-inserter`, `assembling-machine-2`, `medium-electric-pole`, and `pipe`.
 - [ ] **4.4 Core Mid-Game Research:** Research **Advanced Material Processing -> Fluid Handling -> Oil Processing -> Advanced Oil Processing -> Sulfur Processing -> Engine -> Plastics -> Advanced Electronics**.
