@@ -84,3 +84,12 @@ Commit tag `2.1-steam-plant`. Bounding box x -13..21, y 16..36. Verified: all 10
 The far-reach mod only sets bonuses on connected `player` objects; FLE's agent is a script-spawned `character`, so it had vanilla reach (build/reach 10, resource 2.7) and `move_to` was needed before every action. Fix, applied over RCON (Option: not persistent, redo after every container restart, together with the chart):
 `/c local f=game.forces.player f.character_build_distance_bonus=5000 f.character_reach_distance_bonus=5000 f.character_resource_reach_distance_bonus=5000`
 Verified from ~75-100 tiles away: `get_entity`, `extract_item`, `insert_item`, `place_entity`, `pickup_entity` and `harvest_resource` all work without `move_to`. Walking is now only needed to carry items (not to act). Item-pickup bonus stays 0.
+
+## 2.2 Power Grid Backbone (done, rebuilt 2026-12-02)
+Commit tag `2.2-power-backbone`. Small poles only. Verified over RCON: all 36 poles + all 20 steam engines are on electric network 1.
+- **Plant -> iron trunk:** (-10.5,17.5), then x=-8.5, y=10.5, 3.5, -3.5, -10.5, ..., -52.5 (every 7). Runs in the 6-tile gap between copper smelting (x<=-10) and steel (x>=0). y offsets chosen to avoid the bus belts at y=-6.5/-7.5. Linked to the plant by the gap-row poles (-6.5,21.5)...
+- **East trunk:** y=-52.5, x=-1.5, 5.5, 12.5, 19.5, 26.5, 33.5, 40.5, 47.5.
+- **Stone branch:** (54.5,-54.5), (56.5,-58.5).
+- **Coal branch:** x=40.5, y=-59.5, -66.5, -73.5, -80.5, -87.5 (next to the pinwheel at x 41..45).
+- **Copper branch:** y=-52.5 at x=-15.5, -21.5, -27.5, then (-27.5,-59.5), (-30.5,-65.5). x=-21.5 (not -22.5) so it does not collide with the future iron belt on x=-22.5.
+- Used 36 poles; ~10 left, wood ~30, copper plates ~160. Mining arrays (3.x) need their own poles on each patch.
