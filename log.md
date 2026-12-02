@@ -141,3 +141,13 @@ Verified by emptying fuel: 4 furnaces (2 per column) refilled to 5 coal from the
 - Stashed surplus: chest (30.5,-86.5) has ~1200 coal + 800 copper plates; chest (32.5,-86.5) has 1100 iron plates.
 - Tip: `harvest_resource` on a tree position can silently do nothing; use `nearest(Resource.Wood)` and check the wood count.
 - Not yet done: boiler capacity is still the top-row-only 9 MW (see 3.1 note); the 8-drill power line gives 4 coal/s, enough for full 18 MW if bottom engines are ever wired.
+
+## 3.3 Main Bus Trunk (done, relocated and simplified)
+**Bus moved:** the plan's corridor (x -8..14, y 0..130) is blocked by the steam plant (x -10..21, y 16..36) and its coal belt at y=30.5. **New Main Bus corridor: x 24..30, y -9..130, running SOUTH. Claimed zone: x 24..30; consumers go EAST of x=31.** Overrides the 0.2 bus/consumer zones (mall, circuits, science at x 20..100 must start at x>=32).
+- **Belts (west to east), each ends open at (x, 26.5):** x=24.5 IRON (both lanes), x=25.5 COPPER, x=26.5 COAL (one lane, inserter-fed), x=27.5 RESERVED (4th belt), x=28.5/29.5 = 2-tile gap.
+- **Deviation:** TODO said iron 2 lanes + copper 1 lane + coal 1 lane. I used a full belt each for iron, copper and coal (no lane sharing), because merging copper and coal onto one belt needs a belt crossing. Iron is the only belt with both lanes in use.
+- **Iron:** output (-29.5,-8.5) -> (-29.5,-7.5) -> east along y=-6.5 to x=23.5 -> south on x=24.5.
+- **Copper:** output (-10.5,-8.5) -> (-10.5,-7.5) -> east along y=-7.5 to x=24.5 -> south on x=25.5.
+- **Coal:** 2 inserters at (47.5,-8.5) and (47.5,-7.5) tap the power belt P (x=48.5), dropping onto (46.5,-8.5)/(46.5,-7.5); west along y=-8.5 to x=27.5, south on x=26.5. Poles: x=45.5, y=-47.5,-40.5,-33.5,-26.5,-19.5,-12.5,-9.5, tied to the east trunk at (47.5,-52.5). The tap is about 1.6 coal/s max.
+- **Verified:** at y=22 each belt carried only its own item (iron 48 plates on 6 belts, copper 48, coal 24 = one lane).
+- **Next steps:** the bus stops at y=26.5. Power belt P crosses the corridor at y=30.5, so extend with underground belts (enter y=29.5, exit y=31.5) for each bus belt. Iron is a stone-furnace 7.5/s until 5.2.
