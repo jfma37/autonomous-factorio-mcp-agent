@@ -128,3 +128,14 @@ Commit tag `3.3-main-bus`. **Bus relocated per the earlier run's design: corrido
 - **Coal:** 3 electric drills at (38.5, -96.5/-93.5/-90.5) LEFT (a tree blocks (38.5,-99.5)), poles (40.5,-94.5/-100.5). Belt x=36.5 south from y=-99.5 to -8.5, west along y=-8.5 to x=27.5, south on x=26.5. About 1.5 coal/s.
 - Verified at y=25.5: iron plates on both lanes, copper on both lanes, coal on one lane; only one item per belt.
 - Not done (not in 3.3): furnaces and boilers are still hand-fueled; plant belt y=30.5 crosses below the bus end (extend with undergrounds, enter y=29.5/exit y=31.5).
+
+## 4.1 Automated Red Science (done 2026-12-02, target 20 SPM)
+Commit tag `4.1-red-science` (hash 39f8a915). Bbox x 31..45, y -13..29, east of the bus. Verified over RCON: the 75 red packs for `logistic-science-pack` were consumed by the new labs and the tech finished, so the whole chain works.
+- **Deviation:** Assembling Machine 1 (AM2 needs Automation 2, which needs green science). 4 red AM1 = 4 x 6 SPM = **24 SPM** (3 would be only 18). Swap to AM2 (3 reds = 27 SPM) after 4.2/4.3.
+- **Bus tap:** the bus coal end tile (26.5,26.5) was removed. Iron: (24.5,27.5) -> y=28.5 east -> (33.5,28.5) north -> side-loads M at (33.5,26.5) from the south. Copper: (25.5,27.5) east y=27.5 -> (31.5,27.5) north -> (31.5,25.5) east -> (33.5,25.5) south, side-loads M from the north. Dummy belt (32.5,26.5).
+- **Mixed belt M** (iron one lane, copper the other): (33.5,26.5) east, then x=34.5 north from y=26.5 to 5.5 (ends at (34.5,5.5)).
+- **Assemblers (AM1, x=37.5):** Red at y=6.5, 14.5, 18.5, 26.5; Gear at y=10.5 and 22.5. Gear 10.5 feeds reds 6.5 (inserter (37.5,8.5) UP) and 14.5 ((37.5,12.5) DOWN); gear 22.5 feeds reds 18.5 ((37.5,20.5) UP) and 26.5 ((37.5,24.5) DOWN). Input inserters (35.5,y) from M; red output inserters (39.5, 6.5/14.5/18.5/26.5).
+- **Pack belt:** x=40.5 from y=27.5 flowing NORTH to y=-12.5. **Labs (6):** x=43.5, y=3.5, 0.5, -2.5, -5.5, -8.5, -11.5, each fed by an inserter at (41.5,y).
+- **Poles:** (22.5,21.5) joins the plant pole (17.5,21.5) to (23.5,16.5) and (30.5,16.5); then x=35.5 y=8.5..24.5 step 4, x=39.5 y=8.5/12.5/16.5/22.5/24.5, and (41.5,2.5/-3.5/-9.5).
+- Green science (4.2) can tap M (iron + copper are both on it). Spare space for it: x 46..60.
+- **Infra lessons (hard):** (1) A timeout in `execute()` leaves FLE in a broken state (output is only `player`); `/mcp` then re-inits and the real game world is WIPED to empty. Recover with `restore(<commit hash>)` (the tag name once restored the wrong commit, so use the hash) and then re-apply far-reach over RCON. (2) Keep calls short: set recipes, place labs, and `sleep` in separate small calls; a `sleep` combined with `get_entities` timed out. (3) Git Bash rewrites a leading `/c` into a path: use `MSYS_NO_PATHCONV=1` for RCON. RCON is on host port 27000. (4) After `restore`, reach is reset: redo the RCON line.
