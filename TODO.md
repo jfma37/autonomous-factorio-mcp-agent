@@ -9,7 +9,7 @@
 
 ## Phase 1: Bootstrap Burner Loop
 - [x] **1.1 Self-Fueling Coal Loop:** Place 2-4 Burner Mining Drills on Coal facing each other in a closed fuel loop (200+ coal buffer).
-- [ ] **1.2 Starter Iron, Copper & Stone:** Place 4 Burner Drills -> 4 Stone Furnaces on Iron, 2 Burner Drills -> 2 Stone Furnaces on Copper, and 2 Burner Drills -> Wooden Chest on Stone.
+- [x] **1.2 Starter Iron, Copper & Stone:** Place 4 Burner Drills -> 4 Stone Furnaces on Iron, 2 Burner Drills -> 2 Stone Furnaces on Copper, and 2 Burner Drills -> Wooden Chest on Stone.
 
 ## Phase 2: Steam Power & First Research
 - [ ] **2.1 1:10:20 Steam Power Plant (18 MW):** Place 1 Offshore Pump -> 10 Boilers -> 20 Steam Engines, fed by 8 Electric Drills on Coal once powered.

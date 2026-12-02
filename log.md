@@ -60,3 +60,12 @@ Open questions for later tasks:
 - 4 Burner Drills, bounding box x 41..45, y -92..-88. Centers/facing: (42,-91) RIGHT -> (44,-91) DOWN -> (44,-89) LEFT -> (42,-89) UP.
 - Verified: each holds 50 coal (200 total), all WAITING_FOR_SPACE_IN_DESTINATION (= closed loop working). Commit tag `1.1-coal-loop`.
 - Temp: 1 burner drill (-12,-51) DOWN -> stone furnace (-11,-49), and a hand-fed furnace (-8,-49) on iron (bootstrap; part of 1.2).
+
+## 1.2 Starter Iron, Copper & Stone (done, rebuilt 2026-12-02)
+All burner, commit tag `1.2-starter-mines`. Verified: iron furnaces hold iron plates (58 in one), copper furnace holds 48 copper plates, stone chest full (800).
+- **Iron:** 4 drills (-10,-60), (-8,-60), (-6,-60), (-4,-60) DOWN -> furnaces (-9,-58), (-7,-58), (-5,-58), (-3,-58). Bounding box x -11..-2, y -61..-57.
+- **Copper:** 2 drills (-38,-70), (-36,-70) DOWN -> furnaces (-37,-68), (-35,-68). Bounding box x -39..-34, y -71..-67.
+- **Stone:** drills (58,-60) RIGHT and (61,-61) LEFT -> WOODEN chest (59.5,-60.5). Bounding box x 57..62, y -62..-59.
+- The bootstrap drill/furnaces from 1.1 were picked up and reused here (no leftovers on the iron patch except this row).
+- **No auto-refuel:** every drill/furnace has ~5-10 coal; refill by `extract_item` from the 1.1 pinwheel (about 25 each, loop refills). `insert_item` occasionally leaves an entity unfueled: always verify status afterwards.
+- Player near (59,-58). Inventory: coal 15, stone 10, iron plate 8, wood 3. Plates to collect from furnaces: iron ~58 each, copper ~48 each.
