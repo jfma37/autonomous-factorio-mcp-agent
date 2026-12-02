@@ -82,3 +82,12 @@ Small electric poles only (medium needs steel + research). All poles on one netw
 - Next (3.x) mining arrays need extra poles on each patch. Poles left: 4, wood 4, copper plate ~100.
 - Tip: connect_entities on poles spaces them ~3 tiles apart (wasteful); place manually every 7 tiles.
 - Player at about (38.5,-87.5). Plant boilers are still hand-fed coal (~15 each).
+
+## 2.3 Starter Research Lab (done)
+Commit tag `2.3-labs`. Researched Automation, Logistics, Steel Processing. Electronics was already researched.
+- 2 Labs at (-13.5, 20.5) and (-13.5, 24.5), west of the steam plant. Powered by a new pole at (-11.5, 22.5) (wired to (-10.5, 17.5)). Temporary home, outside the science zone: labs are 3x3 and can be picked up and moved later.
+- Used 80 hand-crafted red packs (all consumed).
+- **FLE bug:** `place_entity(Prototype.Lab)` raises "[processing]" yet the lab IS placed (check inventory). `get_entity`/`get_entities` on empty labs fail or return 0 because Lua sends lab_input as `[]`. Workaround: build the entity by hand and insert (the call errors with "'list' object has no attribute 'items'" but packs do go in):
+  `from fle.env.entities import Lab, Dimensions, TileDimensions` then `Lab(name='lab', position=..., direction=Direction.UP, energy=0, type='lab', dimensions=Dimensions(width=3,height=3), tile_dimensions=TileDimensions(tile_width=3,tile_height=3), prototype=Prototype.Lab, health=1, warnings=[], status=EntityStatus.NORMAL)`.
+  `set_research` / `get_research_progress` work fine.
+- Furnace fuel: iron furnaces at (-9..-3,-58) are out of coal again. Leftover: iron 14, copper 39, poles 3, pipe 41.
