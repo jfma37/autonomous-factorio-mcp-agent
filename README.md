@@ -1,9 +1,141 @@
-# Project Overview
+# My Overview
+## Below you'll find the cloned repo description!
 Hello! I'm jfma37, a Factorio enthusiast (completed Krastorio 2 and Pyanodons a couple times now and waiting for SeaBlock 2.1), and I began this project as a total noob at coding and AI. What I have in mind for this project is to make Claude Code play Factorio until it completes it, no Space Age DLC unfortunately, as it would break lots of things imo, and then use the data collected as a benchmark to possibly try the same method for modded runs!
 
 The main repo framework is not mine, as I cloned it, although I did make some substantial modifications in how it runs and works, all by trial-and-error while actually learning how to code! Surprisingly, it wasn't as difficult as I'd imagined, but I'm sure an epxperienced coder/developer would be able to optimize everything even more than I already will.
 
 I hope this project will be able to provide with a fun insight on how AI works with lots of data at hand, managing multiple tasks and respecting a given order of events to bring to completion.
+
+# What I learned thanks to this project
+## Project Overview & Architecture
+Goal: Port and optimize the Linux-oriented Factorio Learning Environment (FLE) so Claude Code (Sonnet) can autonomously play Factorio 2.0 (Vanilla + QoL mods) from tick 0 to Rocket Launch on Windows 11, complete with live spectator camera tracking, strict token/ratio guardrails, and zero-token automated GitHub documentation.
+
+┌──────────────────────────────────────────────────────────────────────────┐
+│                         Claude Code CLI (Sonnet)                         │
+│  • Memory & Guardrails: CLAUDE.md, TODO.md, log.md, pro_ratios.md        │
+│  • Execution Strategy: Single-Objective Micro-Directives + Zone Map      │
+└────────────────────────────────┬─────────────────────────────────────────┘
+                                 │  stdio (JSON-RPC)
+                                 ▼
+┌──────────────────────────────────────────────────────────────────────────┐
+│                  run_mcp.py (Stream-Isolated FastMCP Bridge)             │
+│  • Python 3.12 (.venv) | Patched tools.py (~2s execution latency)        │
+│  • Exposes Live Game & Checkpoint Tools (execute, commit, restore, etc.) │
+└────────────────────────────────┬─────────────────────────────────────────┘
+                                 │  TCP RCON (Port XXX)
+                                 ▼
+┌──────────────────────────────────────────────────────────────────────────┐
+│              Docker Headless Factorio 2.0.73 Server                      │
+│  • 4 vCPUs / 8 GB RAM | Custom Seed (3251852251) | Peaceful Mode         │
+│  • 40+ Injected Lua Agent/Admin Control Scripts                          │
+└────────────────────────────────┬─────────────────────────────────────────┘
+                                 │  UDP Multiplayer (Port XXX)
+                                 ▼
+┌──────────────────────────────────────────────────────────────────────────┐
+│                 Live Factorio 2.0.73 Spectator Client                    │
+│  • Whitelisted Localhost Connection + Tick-Synced Camera Lock            │
+└──────────────────────────────────────────────────────────────────────────┘
+
+## Cross-Platform Environment & Python Dependency Resolution
+• Challenge: The upstream factorio-learning-environment (FLE) repository assumed a Linux environment (run-envs.sh, Unix shell scripts, python3 symlinks) and defaulted to Python 3.14 on Windows, triggering dependency conflicts across fastmcp, mcp, pydocket, a2a-sdk, and dulwich.
+• Steps & Fixes:
+	1. Isolated Python 3.12 Environment: Initialized a dedicated uv virtual environment (C:\projects\claude-code-plays-factorio\.venv) pinned to Python 3.12 (requires-python = ">=3.12").
+	2. Transitive Dependency Pinning: Resolved incompatibilities by pinning fastmcp==2.12.4, pydocket<0.17 (avoiding breaking PrivateKeyJWTClientAuthenticator changes in 0.32+), mcp==1.16.0, and dulwich.
+	3. Library Patching: Stripped deprecated dependencies=["dulwich", "numpy", "pillow"] kwargs from FastMCP(...) inside fle\env\protocols\_mcp\__init__.py so the MCP server registered cleanly.
+
+## Solving MCP stdio Protocol Pollution & Startup Timeouts
+• Challenge 1 (stdio JSON-RPC Handshake Corruption): During import, FLE printed legacy Gym deprecation banners and 27000: Loading action... RCON logs directly to stdout, breaking Claude Code's stdio JSON-RPC handshake.
+	• Fix: Built a custom launcher (run_mcp.py) wrapping module imports in contextlib.redirect_stdout(devnull) before restoring sys.stdout and invoking mcp.run().
+• Challenge 2 (Cold-Boot Startup Timeout): Loading FLE's Lua control scripts into the live Factorio server took ~43 seconds against Claude Code's default 30-second startup ceiling (CONNECT_TIMEOUT).
+	• Fix: Configured "MCP_TIMEOUT": "300000" (5 minutes) and "MCP_TOOL_TIMEOUT": "300000" in .claude/settings.json.
+• Challenge 3 (Server Reset on /mcp Restart): Discovered via state.py inspection that FLE's startup/shutdown lifecycle calls reset() on the live server whenever /mcp restarts.
+	• Fix: Established a mandatory /mcp reconnect + restore(<commit_hash>) (or coordinate-blueprint rebuild) recovery protocol after any MCP session restart.
+  
+## Containerized Factorio 2.0.73 Server, AI Mod Tuning & Live Spectating
+• Server Configuration: Deployed factoriotools/factorio:2.0.73 via docker-compose.yml (stripping space-age, elevated-rails, and quality for pure Vanilla 2.0), using deterministic world generation (--map-gen-seed 44340), disabled enemies/pollution/cliffs (peaceful_mode: true), "auto_pause": false, and container limits of 4 vCPUs / 8 GB RAM.
+• Synced Mod Stack & Custom AI Reach Tuning: Configured identical mod-list.json and mod archives across both the Docker server and standalone 2.0.73 spectator client:
+	• enable-all-feature-flags: Unlocks Vanilla 4-high belt stacking (60 items/s on yellow belts) and Fluid System 2.0.
+	• sonaxaton-infinite-resources: Eliminates ore and oil well depletion so the agent focuses on expansion rather than outpost teardown.
+	• squeak-through-2: Shrinks entity hitboxes to prevent character pathing collisions in dense builds.
+	• far-reach (Custom AI Tuning): Modified mods/far-reach/settings.lua (default_value = 5000 for build, reach, and resource-reach; 1000 for item-drop; 0 for item-pickup to prevent belt-vacuum inventory clogs) and deleted cached mods/mod-settings.dat so Factorio regenerated clean AI reach defaults.
+• Live Spectating: Configured config/server-whitelist.json on localhost XXX with an on_tick Lua camera-tracking script to follow Claude's character in real time.
+
+## Eliminating execute() Latency & RCON Desyncs (tools.py Overhaul)
+• Challenge 1 (120-Second Per-Call Bottleneck): As the factory grew into Phase 4+, every execute() call began taking >120 seconds because FLE serialized the full GameState, ran a pure-Python dulwich Git commit (vcs.commit(...)), wrote state dumps to /tmp/factorio_game_state.json, and sent 3 extra RCON round-trips (teleport, kill_all_units, rendering.clear()) after every call.
+	• Fix: Patched fle\env\protocols\_mcp\tools.py to bypass per-call GameState serialization ([fast-exec]) and strip all post-call RCON/JSON dumps, dropping execute() latency from 120+ seconds down to ~1–2 seconds.
+• Challenge 2 (RCON Socket Poisoning on Timeout): Unscoped get_entities() calls (dumping 800+ entities) or get_entity() calls touching Labs exceeded the 60s timeout, leaving stale output on the TCP socket so subsequent execute() calls returned bare "player", while @mcp.tool() reconnect() was merely a no-op stub.
+	• Fix:
+		1. Wrapped ns.get_entities in tools.py to enforce a safe default radius=30 when omitted.
+		2. Wired @mcp.tool() reconnect() to call instance.reconnect() on the live FactorioInstance.
+		3. Added automatic RCON socket recovery inside execute() whenever a timeout or "player" desync response occurs.
+• Challenge 3 (Slow A Pathfinding & Underground Belt Quirks):* Injected place_line(), place_poles(), and place_underground_pair() directly into the FLE execution namespace in tools.py to place straight belt/pipe runs, evenly spaced power grids, and paired underground exits in single fast loops.
+
+## 4x Engine Simulation Speed & Save Crash Resolution
+• 4x Simulation Speed (game.speed = 4): Added a script.on_nth_tick(1, ...) hook in scenarios/open_world/control.lua (and applied via RCON) running the headless server at 240 UPS (4x speed), cutting smelting, belt saturation, and research wait times by 75%.
+• Factorio 2.0 on_save() Crash Diagnosis: Discovered that enabling autosave_interval or invoking game.server_save / /server-save while FLE is connected crashes Factorio 2.0 with Cannot serialise lua functions because FLE stores live Lua callbacks inside Factorio's global storage table.
+	• Fix: Kept "autosave_interval": 0 in config/server-settings.json, avoided mutating storage, and relied on FLE's in-memory VCS checkpoints (commit / restore) paired with exact coordinate persistence in log.md.
+
+## Prompt, Ratio & Spatial Engineering (CLAUDE.md, TODO.md, pro_ratios.md)
+• 90% Prompt Compression: Trimmed CLAUDE.md from 68 KB (~17,000 tokens) down to ~7 KB, stripping verbose tutorial boilerplate and full-manual dumps (~15,000 tokens saved per turn) in favor of on-demand fle://api/manual/{method} lookups.
+• Ratio & Workaround Standardization: Encoded exact 20 SPM Vanilla 2.0 ratios in references/pro_ratios.md (1:10:20 steam power, 24-furnace columns, 3:2 green circuits, 4:1:4 advanced oil cracking, 4x productivity-module-3 Rocket Silo) and documented FLE API workarounds (Lab get_entity avoidance, integer centers for 2x2 furnaces, nearest(Resource.Wood) for tree clearing).
+• Micro-Directive & Spatial Zoning Protocol: Enforced Title-Only TODO.md execution (complete one numbered module, log bounding boxes and (x, y) endpoints in log.md, mark [x], and hard-stop) with pre-flight get_entities collision checks, >= 6-tile zone buffers, and a dedicated Main Bus corridor.
+  
+## Zero-Token Automated GitHub Documentation (Stop Hook)
+• Automated Portfolio Sync: Built a cross-platform Python Stop hook (.claude/hooks/auto_push.py) registered in .claude/settings.json. Whenever Claude finishes a turn, the hook detects changes in log.md, TODO.md, notes/, bugs/, references/, or CLAUDE.md and automatically commits and pushes them to GitHub (jfma37/autonomous-factorio-mcp-agent) at zero LLM token cost.
+
+# Additional Gameplay Loop Information
+While initializing the project, I thought to myself, "Why shouldn't I style a list to feed into the AI so that I can just oversee its work instead of manually accepting everything?" And so I wrote this, although sometimes (mostly in the early game) the AI still required me to intervene to either fix or redirect it towards a more specific goal, such as adjusting throughput or focusing on optimizing infra before moving on to another phase. Anyways, here are the main prompts the AI has followed. I sadly can't include those prompted by me in the terminal as they were thought on the spot, and I didn't consider writing them down for you all to see. Apologies for that.
+
+## Gameplay Phases
+### Phase 0: Terrain Survey & Zone Allocation
+- Initialize per CLAUDE.md, then execute 0.1 Resource & Water Scan and stop.
+- Execute 0.2 Factory Zone Reservation from TODO.md and stop.
+
+### Phase 1: Bootstrap Burner Loop
+- Execute 1.1 Self-Fueling Coal Loop from TODO.md and stop.
+- Execute 1.2 Starter Iron, Copper & Stone from TODO.md and stop.
+
+### Phase 2: Steam Power & First Research
+- Execute 2.1 1:10:20 Steam Power Plant (18 MW) from TODO.md and stop.
+- Execute 2.2 Power Grid Backbone from TODO.md and stop.
+- Execute 2.3 Starter Research Lab from TODO.md and stop.
+
+### Phase 3: Electric Mining & 24-Furnace Smelting Columns
+- Execute 3.1 Iron Mining & Smelting (15 plates/s) from TODO.md and stop.
+- Execute 3.2 Copper Mining & Smelting (15 plates/s) from TODO.md and stop.
+- Execute 3.3 Main Bus Trunk from TODO.md and stop.
+
+### 20 SPM Red & Green Science + Starter Mall
+- Execute 4.1 Automated Red Science (20 SPM) from TODO.md and stop.
+- Execute 4.2 Automated Green Science (20 SPM) from TODO.md and stop.
+- Execute 4.3 Capped Starter Mall from TODO.md and stop.
+- Execute 4.4 Core Mid-Game Research from TODO.md and stop.
+
+### Steel Smelting, Furnace Upgrades & Core Circuits
+- Execute 5.1 Steel Smelting Line (2.8 steel/s) from TODO.md and stop.
+- Execute 5.2 Steel Furnace Upgrade from TODO.md and stop.
+- Execute 5.3 Green Circuit Block (6.0/s) from TODO.md and stop.
+
+### Oil Refining, Red Circuits & Blue Science (20 SPM)
+- Execute 6.1 Crude Oil Extraction from TODO.md and stop.
+- Execute 6.2 Advanced Oil & Sulfur Plant (4 : 1 : 4) from TODO.md and stop.
+- Execute 6.3 Red Circuit Block (1.75/s) from TODO.md and stop.
+- Execute 6.4 Automated Blue Science (20 SPM) from TODO.md and stop.
+- Execute 6.5 Late-Game Research from TODO.md and stop.
+
+### Power Expansion & Purple / Yellow Science (20 SPM)
+- Execute 7.1 Double Steam Power to 1:20:40 (36 MW) from TODO.md and stop.
+- Execute 7.2 Stone Brick Line from TODO.md and stop.
+- Execute 7.3 Automated Purple Science (20 SPM) from TODO.md and stop.
+- Execute 7.4 Blue Circuits & Batteries from TODO.md and stop.
+- Execute 7.5 Automated Yellow Science (20 SPM) from TODO.md and stop.
+- Execute 7.6 Lab Productivity Boost from TODO.md and stop.
+
+### Rocket Silo & Launch
+- Execute 8.1 Rocket Fuel & Dedicated Rocket Parts from TODO.md and stop.
+- Execute 8.2 Rocket Silo & Productivity Modules from TODO.md and stop.
+- Execute 8.3 Satellite Assembly from TODO.md and stop.
+-Execute 8.4 Launch Rocket from TODO.md and stop.
 
 # Claude Code Plays Factorio
 This repository makes it easy for you to build your own Claude Code agents to play Factorio.
@@ -22,7 +154,6 @@ fle cluster start -s open_world
 # Run Claude Code
 claude
 ```
-
 
 ## Overview
 This project connects Claude AI to Factorio via the [Factorio Learning Environment](https://github.com/JackHopkins/factorio-learning-environment), allowing Claude to write and execute Python code to build factories, automate production lines, and solve complex engineering challenges in the game. Claude interacts with the game world through a resource-based API, making decisions and building increasingly sophisticated automated systems.
@@ -58,7 +189,6 @@ execute(code) - Run Python code
 commit(tag, message) - Save game state
 restore(ref) - Revert to previous state
 render(x, y) - Generate visualization
-
 
 Claude can:
 Build Mining Operations: Automated ore extraction with self-fueling systems
