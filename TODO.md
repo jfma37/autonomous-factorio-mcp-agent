@@ -34,7 +34,7 @@
 
 ## Phase 6: Oil Refining, Red Circuits & Blue Science (20 SPM)
 - [x] **6.1 Crude Oil Extraction:** Locate nearest Crude Oil wells, place 3-4 Pumpjacks, connect power poles, and pipe Crude Oil to the Oil Zone.
-- [ ] **6.2 Advanced Oil & Sulfur Plant (`4 : 1 : 4`):** Build 4 Oil Refineries + 1 Heavy->Light Cracking + 4 Light->Petroleum Cracking + 1 Plastic + 1 Sulfur + 1 Sulfuric Acid Plant.
+- [x] **6.2 Advanced Oil & Sulfur Plant (`4 : 1 : 4`):** Build 4 Oil Refineries + 1 Heavy->Light Cracking + 4 Light->Petroleum Cracking + 1 Plastic + 1 Sulfur + 1 Sulfuric Acid Plant.
 - [ ] **6.3 Red Circuit Block (1.75/s):** Build 1 Copper Cable Assembler + Plastic + Green Circuits feeding **14 Red Circuit Assemblers** -> route onto Main Bus.
 - [ ] **6.4 Automated Blue Science (20 SPM):** Build 1 Pipe Assembler -> 5 Engine Unit Assemblers -> **6 Blue Science Assemblers** -> route to Labs.
 - [ ] **6.5 Late-Game Research:** Research **Electric Engine -> Battery -> Robotics -> Productivity Module -> Rocket Silo**.
