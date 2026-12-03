@@ -10,3 +10,4 @@ scenarios/
 config/config/
 
 .claude-code/
+.claude/hooks/auto_push.log
