@@ -30,7 +30,7 @@
 ## Phase 5: Steel Smelting, Furnace Upgrades & Core Circuits
 - [x] **5.1 Steel Smelting Line (2.8 steel/s):** Build 1x 24-Furnace column fed by 1 dedicated Iron Plate belt -> output Steel onto Main Bus.
 - [x] **5.2 Steel Furnace Upgrade:** Upgrade Iron, Copper, and Steel Stone Furnaces in-place to **Steel Furnaces** (15/s per 24-furnace column).
-- [ ] **5.3 Green Circuit Block (6.0/s):** Build 2 blocks of `3 Copper Cable : 2 Electronic Circuit` Assembler 2s (6 Cable : 4 Green Circuit) -> route onto Main Bus.
+- [x] **5.3 Green Circuit Block (6.0/s):** Build 2 blocks of `3 Copper Cable : 2 Electronic Circuit` Assembler 2s (6 Cable : 4 Green Circuit) -> route onto Main Bus.
 
 ## Phase 6: Oil Refining, Red Circuits & Blue Science (20 SPM)
 - [ ] **6.1 Crude Oil Extraction:** Locate nearest Crude Oil wells, place 3-4 Pumpjacks, connect power poles, and pipe Crude Oil to the Oil Zone.
