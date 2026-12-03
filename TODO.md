@@ -37,10 +37,10 @@
 - [x] **6.2 Advanced Oil & Sulfur Plant (`4 : 1 : 4`):** Build 4 Oil Refineries + 1 Heavy->Light Cracking + 4 Light->Petroleum Cracking + 1 Plastic + 1 Sulfur + 1 Sulfuric Acid Plant.
 - [x] **6.3 Red Circuit Block (1.75/s):** Build 1 Copper Cable Assembler + Plastic + Green Circuits feeding **14 Red Circuit Assemblers** -> route onto Main Bus.
 - [x] **6.4 Automated Blue Science (20 SPM):** Build 1 Pipe Assembler -> 5 Engine Unit Assemblers -> **6 Blue Science Assemblers** -> route to Labs.
-- [ ] **6.5 Late-Game Research:** Research **Electric Engine -> Battery -> Robotics -> Productivity Module -> Rocket Silo**.
+- [x] **6.5 Late-Game Research:** Research **Electric Engine -> Battery -> Robotics -> Productivity Module -> Rocket Silo**.
 
 ## Phase 7: Power Expansion & Purple / Yellow Science (20 SPM)
-- [ ] **7.1 Double Steam Power to `1:20:40` (36 MW):** Add 10 Boilers + 20 Steam Engines (+9 Coal drills).
+- [x] **7.1 Double Steam Power to `1:20:40` (36 MW):** Add 10 Boilers + 20 Steam Engines (+9 Coal drills).
 - [ ] **7.2 Stone Brick Line:** Place 4 Electric Drills on Stone -> 3 Steel Furnaces -> route Stone Bricks to Purple Science.
 - [ ] **7.3 Automated Purple Science (20 SPM):** Build 1 Electric Furnace + 1 Productivity Module 1 + 1 Iron Stick + 1 Rail Assembler -> **4 Purple Science Assemblers**.
 - [ ] **7.4 Blue Circuits & Batteries:** Build 2 Battery Plants + **6 Processing Unit (Blue Circuit) Assemblers**.
