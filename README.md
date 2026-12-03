@@ -6,6 +6,42 @@ The main repo framework is not mine, as I cloned it, although I did make some su
 
 I hope this project will be able to provide with a fun insight on how AI works with lots of data at hand, managing multiple tasks and respecting a given order of events to bring to completion.
 
+## How to start-up the FLE and how I followed the AI's movements
+- Start Docker Desktop & Boot the Existing Factorio Server
+1. Open Docker Desktop from the Windows Start Menu and wait until the bottom-left indicator turns green (Engine running).
+2. Open PowerShell, navigate to your project folder, and start your existing container (do not use down -v):
+
+```shell
+cd C:\projects\claude-code-plays-factorio
+docker compose start
+
+(If docker compose start says no container exists yet, run docker compose up -d instead.)
+```
+
+- Launch Claude Code & Restore Your Latest Checkpoint
+1. In the same PowerShell window (PS C:\projects\claude-code-plays-factorio>), start Claude Code on medium effort:
+
+```shell
+claude --model sonnet --effort medium (or high)
+
+(Or use claude --continue --model sonnet --effort medium if you want to resume your previous chat history.)
+```
+
+2. Once connected (factorio-fle shows green under /mcp), paste this startup prompt so Claude reconnects and restores your saved world state:
+
+```shell
+Call reconnect(), check view_history() / list_tags() to restore our latest checkpoint if the server reset on startup, verify fle://status, log.md, and TODO.md, and tell me which step in TODO.md is next.
+```
+
+-Connect the Live Factorio 2.0.73 Spectator Client (you need to download the correct version of the game from the main factorio.com website)
+1. Launch C:\FactorioSpectator\Factorio_2.0.73\bin\x64\factorio.exe.
+2. Click Multiplayer -> Connect to address, enter localhost XXX, and click Connect.
+3. To lock your camera onto Claude's character in real time, open chat (~ or Enter) and paste this one-line Lua tracker (press Up Arrow + Enter a second time if Factorio shows the achievement warning):
+
+```lua
+/c local me = game.player; script.on_event(defines.events.on_tick, function() if not me.valid then return end; for _, c in pairs(me.surface.find_entities_filtered{type="character"}) do if c ~= me.character then me.set_controller{type=defines.controllers.cutscene, waypoints={{position=c.position, transition_time=0, time_to_wait=1}}}; break end end end)
+```
+
 # What I learned thanks to this project
 ## Project Overview & Architecture
 Goal: Port and optimize the Linux-oriented Factorio Learning Environment (FLE) so Claude Code (Sonnet) can autonomously play Factorio 2.0 (Vanilla + QoL mods) from tick 0 to Rocket Launch on Windows 11, complete with live spectator camera tracking, strict token/ratio guardrails, and zero-token automated GitHub documentation.
