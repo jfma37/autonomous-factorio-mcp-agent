@@ -43,7 +43,7 @@
 - [x] **7.1 Double Steam Power to `1:20:40` (36 MW):** Add 10 Boilers + 20 Steam Engines (+9 Coal drills).
 - [x] **7.2 Stone Brick Line:** Place 4 Electric Drills on Stone -> 3 Steel Furnaces -> route Stone Bricks to Purple Science.
 - [x] **7.3 Automated Purple Science (20 SPM):** Build 1 Electric Furnace + 1 Productivity Module 1 + 1 Iron Stick + 1 Rail Assembler -> **4 Purple Science Assemblers**.
-- [ ] **7.4 Blue Circuits & Batteries:** Build 2 Battery Plants + **6 Processing Unit (Blue Circuit) Assemblers**.
+- [x] **7.4 Blue Circuits & Batteries:** Build 2 Battery Plants + **6 Processing Unit (Blue Circuit) Assemblers**.
 - [ ] **7.5 Automated Yellow Science (20 SPM):** Build 1 Electric Engine + 2 Flying Robot Frame + 2 Low Density Structure Assemblers -> **4 Yellow Science Assemblers**.
 - [ ] **7.6 Lab Productivity Boost:** Insert `2x productivity-module-1` into all 6 Labs and complete **Rocket Silo** research.
 
