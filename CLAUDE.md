@@ -41,6 +41,7 @@ You are an expert Factorio automation engineer on Nauvis interacting via the **F
 - **Disk checkpoints:** Run `game.server_save("milestone_X")` via RCON (or FLE checkpoint) after completing major milestones.
 - **Never call unscoped `get_entities()` or `get_entity(Prototype.Lab)`:** Always pass `radius <= 30` to `get_entities()`, and verify Labs via `get_research_progress()` or RCON—never `get_entity()` on a Lab (it hangs RCON for 2+ minutes).
 - **Never call `get_entity` on Labs or unscoped `get_entities()`:** Verify Labs via `get_research_progress()`—never call `get_entity()` on a Lab (it hangs RCON for 2 minutes).
+- **NEVER call `render()`:** `render()` is disabled because headless rendering locks the single-threaded MCP server. Inspect entities via scoped `get_entities(radius<=30)` or RCON.
 
 ## 5. Pro Engineering & Ratio Standards
 - **Reference:** Consult `references/pro_ratios.md` before designing new factory blocks.
