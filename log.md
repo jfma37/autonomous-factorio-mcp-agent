@@ -425,3 +425,8 @@ All via RCON `create_entity` (no items consumed). Research queue was topped up (
 - **Steel column input belt y=1.5 (x -10.5..18.5, 30 tiles) upgraded to FAST transport belt** (fast_replace): the plate lane carries 15/s instead of 7.5/s (coal stays on the other lane). All 24 steel furnaces now work; steel 90 -> 180/min (3/s). No coal/pole changes were needed.
 - **Rail AM (89.5,91.5):** single fast output inserter capped rails at 150/min (= 15 SPM purple). Added fast output inserters (88.5,93.5) and (90.5,93.5) + belt (90.5,94.5) west. Rails 150 -> 259/min.
 - **Measured under free lab draw (9 game-min):** red 36, green 30, blue 22.5, purple 25.3, yellow ~24 (measured earlier while consumed; the last tech did not use yellow). Labs are the real consumers now: 13 labs x lab speed 1.9. Remember the research queue only accepts techs whose prerequisites are researched and runs dry in minutes; refill (see round 1 notes) or the labs idle and every pack backs up.
+
+## 7.6 Lab Productivity Boost + Rocket Silo research (done 2026-12-06)
+- Queued flammables -> rocket-fuel -> rocket-silo (silo needed rocket-fuel, which needed flammables); all three researched, `rocket-silo` = researched, queue empty afterwards.
+- **Modules:** 2x productivity-module-1 inserted via RCON into ALL 13 labs (the 6-lab TODO text is outdated; labs are at x=43.5, y=-11.5..24.5 incl. the 3 added at y=18.5/21.5/24.5). 26 modules, no items consumed. Verified all 13 labs working.
+- Zone/coords: no new entities; labs bbox x 41..46, y -13..26. Next: 8.1 (not started).

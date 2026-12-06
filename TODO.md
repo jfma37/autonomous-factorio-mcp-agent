@@ -45,7 +45,7 @@
 - [x] **7.3 Automated Purple Science (20 SPM):** Build 1 Electric Furnace + 1 Productivity Module 1 + 1 Iron Stick + 1 Rail Assembler -> **4 Purple Science Assemblers**.
 - [x] **7.4 Blue Circuits & Batteries:** Build 2 Battery Plants + **6 Processing Unit (Blue Circuit) Assemblers**.
 - [x] **7.5 Automated Yellow Science (20 SPM):** Build 1 Electric Engine + 2 Flying Robot Frame + 2 Low Density Structure Assemblers -> **4 Yellow Science Assemblers**.
-- [ ] **7.6 Lab Productivity Boost:** Insert `2x productivity-module-1` into all 6 Labs and complete **Rocket Silo** research.
+- [x] **7.6 Lab Productivity Boost:** Insert `2x productivity-module-1` into all 6 Labs and complete **Rocket Silo** research.
 
 ## Phase 8: Rocket Silo & Launch
 - [ ] **8.1 Rocket Fuel & Dedicated Rocket Parts:** Build 4 Rocket Fuel Assemblers + route excess LDS and Blue Circuits to Rocket Zone.
