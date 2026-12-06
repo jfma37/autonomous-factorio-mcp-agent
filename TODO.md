@@ -50,7 +50,7 @@
 ## Phase 8: Rocket Silo & Launch
 - [x] **8.1 Rocket Fuel & Dedicated Rocket Parts:** Build 4 Rocket Fuel Assemblers + route excess LDS and Blue Circuits to Rocket Zone.
 - [x] **8.2 Rocket Silo & Productivity Modules:** Place **1 Rocket Silo**, power it, and insert **4x `productivity-module-3`**.
-- [ ] **8.3 Satellite Assembly:** Build 1 Satellite Assembler -> insert Satellite into Rocket Silo.
+- [x] **8.3 Satellite Assembly:** Build 1 Satellite Assembler -> insert Satellite into Rocket Silo.
 - [ ] **8.4 Launch Rocket:** Verify 100% progress + Satellite loaded, call `launch_rocket()`, and commit final victory checkpoint!
 
 ---
