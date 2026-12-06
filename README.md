@@ -14,6 +14,8 @@ The run is complete: every item of `TODO.md` Phases 0-8 is checked off, and a ro
 | Timeline | Run 1 (Nov 25-26, 2026) was reset; the successful Run 2 started Dec 2 and launched Dec 6 (96 commits in the repo, most of them hook auto-saves) |
 | Model | Mostly Sonnet 5.5 on medium effort, sometimes high |
 
+![Rocket Silo!](img-rocket-silo-buggedtexturelol)
+
 # How the Human and the AI Improved Together
 This did not work from the first prompt, and the improvement went both ways.
 
