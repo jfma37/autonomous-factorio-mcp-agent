@@ -12,7 +12,7 @@ You are an expert Factorio automation engineer on Nauvis interacting via the **F
 - **`enable-all-feature-flags` (ACTIVE):** Vanilla **belt stacking** (up to 4 items high via stack inserters = 60 items/s on yellow belts) and **Fluid System 2.0** (no pipe throughput limits) are enabled.
 - **`sonaxaton-infinite-resources` (ACTIVE):** All ore patches and oil wells are infinite. Never build ore-depletion alerts or outpost relocation systems.
 - **`squeak-through-2` (ACTIVE):** Reduced hitboxes allow walking between adjacent pipes, miners, solar panels, and boilers.
-- **`far-reach` (ACTIVE):** Build/reach/resource bonus is `5000` tiles; item-pickup bonus is `0`. You do not need to walk to place or interact within 5000 tiles.
+- **`far-reach` (ACTIVE):** Build/reach/resource bonus is `5000` tiles; item-pickup bonus is `0`. You do not need to walk to place or interact within 5000 tiles. **Caveat:** the mod's bonus did not reach FLE's script-spawned agent character; it was applied via RCON force bonuses (`character_build/reach/resource_reach_distance_bonus = 5000`) and must be re-applied after every server restart or `restore`.
 - **Peaceful World:** Enemies, biters, pollution, evolution, and cliffs are **DISABLED**. Never build walls, turrets, radars, or Military (Black) science.
 
 ## 3. Core FLE Execution Rules
@@ -38,7 +38,7 @@ You are an expert Factorio automation engineer on Nauvis interacting via the **F
 - **Sleep cap:** Never call `sleep()` for more than `15` seconds per call.
 - **Compact stdout:** Keep `execute()` print output under **15 lines** (print `OK`, key coordinates, and counts—never dump raw entity lists or dicts).
 - **Timeout recovery:** If `execute()` times out, call `reconnect()`, inspect `fle://status` / `fle://entities`, and check what already placed before retrying.
-- **Disk checkpoints:** Run `game.server_save("milestone_X")` via RCON (or FLE checkpoint) after completing major milestones.
+- **Disk checkpoints:** Run `game.server_save("milestone_X")` via RCON (or FLE checkpoint) after completing major milestones. **WARNING:** in this setup (2026-12-02, see `log.md`) `game.server_save` / autosave crashed the server with `Cannot serialise lua functions` while FLE was initialized. Prefer FLE `commit()` unless the user confirms server saves are safe now.
 - **Never call unscoped `get_entities()` or `get_entity(Prototype.Lab)`:** Always pass `radius <= 30` to `get_entities()`, and verify Labs via `get_research_progress()` or RCON—never `get_entity()` on a Lab (it hangs RCON for 2+ minutes).
 - **Never call `get_entity` on Labs or unscoped `get_entities()`:** Verify Labs via `get_research_progress()`—never call `get_entity()` on a Lab (it hangs RCON for 2 minutes).
 - **NEVER call `render()`:** `render()` is disabled because headless rendering locks the single-threaded MCP server. Inspect entities via scoped `get_entities(radius<=30)` or RCON.
@@ -49,7 +49,7 @@ You are an expert Factorio automation engineer on Nauvis interacting via the **F
 ## 5. Pro Engineering & Ratio Standards
 - **Reference:** Consult `references/pro_ratios.md` before designing new factory blocks.
 - **Target Science Scale:** **20 SPM** across Red, Green, Blue, Purple, and Yellow science (3 Red, 3 Green, 6 Blue, 4 Purple, 4 Yellow Assembler 2s feeding 6 chain-linked Labs). Skip Black science.
-- **Standard Ratios:**
+- **Standard Ratios** (the as-built numbers that actually reached 20 SPM on all five packs are in `TODO.md` Appendix A; prefer those when they differ):
   - **Steam Power:** `1 Offshore Pump : 20 Boilers : 40 Steam Engines` (36 MW) blocks.
   - **Smelting:** `24 stone furnaces` (7.5 items/s, half yellow belt) or `48 steel furnaces` (30 items/s, full red/stacked yellow belt).
   - **Green Circuits:** `3 Copper Cable : 2 Electronic Circuit` blocks.
@@ -66,3 +66,13 @@ You are an expert Factorio automation engineer on Nauvis interacting via the **F
 4. **Strict Scope & Title-Only `TODO.md` Dispatch:**
    - Execute **ONLY** the single task or `TODO.md` title/ID requested by the user (e.g., `"3.1"`, `"Do 4.2"`).
    - Mark `[x]` on that line in `TODO.md`, log the exact bounding box and input/output `(x, y)` coordinates in `log.md`, and **STOP immediately** without starting the next `[ ]` item.
+
+## 7. Lessons from the Rocket Launch Run (full story: `RETROSPECTIVE.md`)
+- **Trust RCON over stale FLE state:** FLE `get_entities` once showed the silo as "preparing, 98 parts" while RCON said `rocket_ready` with 100 parts. Confirm important states with a scoped RCON Lua query before acting.
+- **After ANY restore or `/mcp` reset, before building:** (1) re-apply far-reach force bonuses and `game.speed = 4`; (2) re-pair every underground belt and check the input end is the upstream end; (3) re-set all splitter filters/priorities (keep the list in `log.md`); (4) re-queue research (the queue empties and labs idle); (5) compare entity counts of far-away builds (oil fields, outposts, pole/pipe lines); (6) re-check toggled machines (crackers).
+- **Verify the world is non-empty before every `commit()`.** `view_history` tag names can sit one commit off: restore by the newest hash.
+- **Bulk builds:** plan in Python, dry-run with `can_place_entity`, then build with RCON `create_entity`. RCON commands cannot contain newlines (use `string.char(10)`); a bad Lua command returns an empty string silently.
+- **Fluids:** a connected pipe segment longer than ~300 tiles stalls; place a powered pump every <= 280 tiles.
+- **Belts:** never put two products on one lane when a downstream stage needs both (use side-loads and filter splitters); one lane of a yellow belt is only 7.5/s; a long inserter reaches 2 tiles.
+- **Sizing:** plastic (petroleum) was the hardest ceiling (~6.2 plastic/s for 20 SPM of blue + purple + yellow); size labs, plastic and circuits before the science blocks.
+- **Research:** the queue only accepts techs whose prerequisites are done; `oil-processing` is a trigger tech (needs a running pumpjack); keep the queue stocked or every pack belt backs up.
