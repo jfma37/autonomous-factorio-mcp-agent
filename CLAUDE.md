@@ -42,6 +42,9 @@ You are an expert Factorio automation engineer on Nauvis interacting via the **F
 - **Never call unscoped `get_entities()` or `get_entity(Prototype.Lab)`:** Always pass `radius <= 30` to `get_entities()`, and verify Labs via `get_research_progress()` or RCON—never `get_entity()` on a Lab (it hangs RCON for 2+ minutes).
 - **Never call `get_entity` on Labs or unscoped `get_entities()`:** Verify Labs via `get_research_progress()`—never call `get_entity()` on a Lab (it hangs RCON for 2 minutes).
 - **NEVER call `render()`:** `render()` is disabled because headless rendering locks the single-threaded MCP server. Inspect entities via scoped `get_entities(radius<=30)` or RCON.
+- **ALWAYS set `game.speed = 1` before `commit()`:** High tick speeds (`game.speed > 1`) starve RCON serialization on large factories and cause `commit()` to exceed 600s. Immediately before calling `commit()`, run `/c game.speed = 1` via RCON (and do not send any other RCON commands while `commit()` runs). Once `commit()` returns, restore `/c game.speed = 4` via RCON.
+- **Commit only at major milestones:** Use native Factorio disk saves (`/c game.server_save("milestone_X")`) for frequent, instant (<1s) checkpoints during builds, and reserve FLE `commit()` (at `game.speed = 1`) for major completed milestones.
+- **Never stack MCP calls after a `commit()` timeout:** If `commit()` ever hits the tool wait limit, it is still finishing in the background—wait 2–3 minutes and check `view_history` before calling any other MCP tool.
 
 ## 5. Pro Engineering & Ratio Standards
 - **Reference:** Consult `references/pro_ratios.md` before designing new factory blocks.
