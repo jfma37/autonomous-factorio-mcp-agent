@@ -6,7 +6,7 @@ This directory contains hooks that automatically integrate the Factorio overlay 
 
 ### SessionStart Hook (`start_overlay.sh`)
 - **Trigger**: When a new Claude Code session starts in this project
-- **Action**: Launches the Factorio overlay server on port 8081
+- **Action**: Launches the Factorio overlay server on port XXX
 - **Features**:
   - Checks if overlay is already running to avoid duplicates
   - Logs output to `/tmp/factorio_overlay.log`
@@ -46,7 +46,7 @@ Check logs at:
 If you need to manually control the overlay:
 ```bash
 # Start overlay manually
-python fle/overlay.py --port 8081
+python fle/overlay.py --port XXX
 
 # Stop overlay manually
 pkill -f "overlay.py"

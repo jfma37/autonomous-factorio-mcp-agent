@@ -67,7 +67,7 @@ sleep 2
 if ps -p $OVERLAY_PID > /dev/null 2>&1; then
     echo "[$(date)] Overlay server successfully started" >> "$LOG_FILE"
     # Browser auto-opens from NiceGUI, no need to open manually
-    # open "http://localhost:8081"
+    # open "http://localhost XXX"
 else
     echo "[$(date)] ERROR: Overlay server failed to start" >> "$LOG_FILE"
 fi
