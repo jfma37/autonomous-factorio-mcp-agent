@@ -1,5 +1,53 @@
+# Playthrough Result: Rocket Launched
+*(This section and the ones below were drafted by Claude from `log.md`, `TODO.md`, the checkpoint history and my own notes. The long version, with the full timeline, is in [RETROSPECTIVE.md](RETROSPECTIVE.md).)*
+
+The run is complete: every item of `TODO.md` Phases 0-8 is checked off, and a rocket carrying a satellite was launched (`rockets_launched = 1`). The final checkpoint is the commit tag `rocket-launched`.
+
+| What | Final state |
+|---|---|
+| Science | Red, green, blue, purple and yellow all at 20+ SPM (measured with free lab draw: red 36, green 30, blue 22.5, purple 25, yellow ~24) |
+| Labs | 13, lab-speed research, 2x productivity-module-1 each |
+| Power | 1 offshore pump : 20 boilers : 40 steam engines (36 MW) |
+| Oil | 8 pumpjacks over two oil fields (the farthest ~670 tiles from the base), 3 pipeline pumps, 2 advanced + 3 basic refineries, 4 plastic plants |
+| Copper | Home patch plus a second outpost ~500 tiles away (28 drills, 24 electric furnaces, ~720-belt trunk) |
+| Rocket | 1 silo with 4x productivity-module-3, rocket fuel block, satellite assembled and loaded, launched |
+| Timeline | Run 1 (Nov 25-26, 2026) was reset; the successful Run 2 started Dec 2 and launched Dec 6 (96 commits in the repo, most of them hook auto-saves) |
+| Model | Mostly Sonnet 5.5 on medium effort, sometimes high |
+
+# How the Human and the AI Improved Together
+This did not work from the first prompt, and the improvement went both ways.
+
+**What I (the human) changed over time**
+- I started by asking for whole processes ("build a smelting column, then x, then y, then z"). Those got stuck after a few minutes. Switching to one small, specific task per prompt (the micro-directives listed above) was the single biggest improvement.
+- I stepped in whenever MCP issues or tool timeouts hit: patching `tools.py`, writing custom Python and Lua helper scripts, editing files by hand, and tuning the mod stack (far-reach, infinite resources, feature flags).
+- I rewrote the `CLAUDE.md` that came with the cloned repo into a short, strict rulebook (68 KB down to ~7 KB), and I kept a `TODO.md` that Claude had to follow one item at a time.
+- Some early runs were wiped while I was still learning to code with Claude; some problems I could not fix at the time and I started over instead of forcing it.
+- Some `TODO.md` steps were not followed to the letter. That never blocked the run, and it taught me how I should have directed Claude from the start.
+
+**What Claude changed over time**
+- It kept `log.md` as a running record of coordinates, bounding boxes, bugs and lessons, and it kept a small memory of hard-won rules (splitter hangs, save crashes, restore quirks, pipeline limits).
+- It moved from slow in-game API calls to planning in Python and building over RCON, with dry-run placement checks and repair scripts after restores.
+- It turned recurring failures into checklists (see the lessons block at the bottom of `CLAUDE.md`) and corrected its own ratios: the as-built numbers in `TODO.md` Appendix A are what really reached 20 SPM.
+
+# What Broke Along the Way (and the Fix)
+| Problem | Fix |
+|---|---|
+| `/mcp` restarts, container restarts and tool timeouts wiped the world several times | `restore(<hash>)` plus a repair routine (reach bonuses, game speed, belts, oil field) |
+| Underground belts came back unpaired or reversed after every restore | Re-pair over RCON and check direction, not just pairing |
+| Splitters hung the MCP server; splitter filters were lost on restore | Place them over RCON; keep the list of filters/priorities and re-apply it |
+| Autosave / `game.server_save` crashed the server (FLE keeps functions in `storage`) | Autosave off, use FLE `commit`/`restore` |
+| Pipelines over ~300 tiles stopped flowing | A powered pump at most every 280 tiles |
+| Far-away builds (oil field B) silently vanished after a restore | Compare entity counts of remote builds after every restore |
+| `commit()` timed out at 4x game speed | Set speed to 1 for the commit, then back to 4 |
+| FLE reported a stale silo state at launch | Verify with a direct RCON query |
+| Science stuck below 20 SPM | Fixed in order: labs, plastic, circuits, lane clogs, steel and rails, yellow science |
+
+# Why This Matters as a Benchmark
+I want AI agents in general to get better at modded environments and at longer, more complex tasks. This run is my first data point: a vanilla 2.0 rocket launch with a handful of mods, directed by a beginner with markdown files and small prompts. The next step is the same method on heavier modded runs (my own favorites are Krastorio 2, Pyanodons and SeaBlock), where the agent has to cope with recipes and tooling it has never seen. [RETROSPECTIVE.md](RETROSPECTIVE.md) lists what a future agent needs to be good at, based on where this run stalled.
+
+
 # My Overview
-## Below you'll find the cloned repo description!
+## At the end you'll find the cloned repo description!
 Hello! I'm jfma37, a Factorio enthusiast (completed Krastorio 2 and Pyanodons a couple times now and waiting for SeaBlock 2.1), and I began this project as a total noob at coding and AI. What I have in mind for this project is to make Claude Code play Factorio until it completes it, no Space Age DLC unfortunately, as it would break lots of things imo, and then use the data collected as a benchmark to possibly try the same method for modded runs! Everything was done mostly in Sonnet 5.5 on Medium Effort, besides sometimes switching to High Effort.
 
 The main repo framework is not mine, as I cloned it, although I did make some substantial modifications in how it runs and works, all by trial-and-error while actually learning how to code! Surprisingly, it wasn't as difficult as I'd imagined, but I'm sure an epxperienced coder/developer would be able to optimize everything even more than I already will.
@@ -192,6 +240,8 @@ fle cluster start -s open_world
 claude
 ```
 
+
+# Cloned Repo
 ## Overview
 This project connects Claude AI to Factorio via the [Factorio Learning Environment](https://github.com/JackHopkins/factorio-learning-environment), allowing Claude to write and execute Python code to build factories, automate production lines, and solve complex engineering challenges in the game. Claude interacts with the game world through a resource-based API, making decisions and building increasingly sophisticated automated systems.
 
@@ -234,51 +284,3 @@ Manage Power Infrastructure: Steam engine setups with boilers and offshore pumps
 Design Belt Systems: Complex logistics networks for material transport
 Research Technology: Automated lab setups for unlocking new capabilities
 Optimize Throughput: Calculate and implement efficient production ratios
-
-
-# Playthrough Result: Rocket Launched
-*(This section and the ones below were drafted by Claude from `log.md`, `TODO.md`, the checkpoint history and my own notes. The long version, with the full timeline, is in [RETROSPECTIVE.md](RETROSPECTIVE.md).)*
-
-The run is complete: every item of `TODO.md` Phases 0-8 is checked off, and a rocket carrying a satellite was launched (`rockets_launched = 1`). The final checkpoint is the commit tag `rocket-launched`.
-
-| What | Final state |
-|---|---|
-| Science | Red, green, blue, purple and yellow all at 20+ SPM (measured with free lab draw: red 36, green 30, blue 22.5, purple 25, yellow ~24) |
-| Labs | 13, lab-speed research, 2x productivity-module-1 each |
-| Power | 1 offshore pump : 20 boilers : 40 steam engines (36 MW) |
-| Oil | 8 pumpjacks over two oil fields (the farthest ~670 tiles from the base), 3 pipeline pumps, 2 advanced + 3 basic refineries, 4 plastic plants |
-| Copper | Home patch plus a second outpost ~500 tiles away (28 drills, 24 electric furnaces, ~720-belt trunk) |
-| Rocket | 1 silo with 4x productivity-module-3, rocket fuel block, satellite assembled and loaded, launched |
-| Timeline | Run 1 (Nov 25-26, 2026) was reset; the successful Run 2 started Dec 2 and launched Dec 6 (96 commits in the repo, most of them hook auto-saves) |
-| Model | Mostly Sonnet 5.5 on medium effort, sometimes high |
-
-# How the Human and the AI Improved Together
-This did not work from the first prompt, and the improvement went both ways.
-
-**What I (the human) changed over time**
-- I started by asking for whole processes ("build a smelting column, then x, then y, then z"). Those got stuck after a few minutes. Switching to one small, specific task per prompt (the micro-directives listed above) was the single biggest improvement.
-- I stepped in whenever MCP issues or tool timeouts hit: patching `tools.py`, writing custom Python and Lua helper scripts, editing files by hand, and tuning the mod stack (far-reach, infinite resources, feature flags).
-- I rewrote the `CLAUDE.md` that came with the cloned repo into a short, strict rulebook (68 KB down to ~7 KB), and I kept a `TODO.md` that Claude had to follow one item at a time.
-- Some early runs were wiped while I was still learning to code with Claude; some problems I could not fix at the time and I started over instead of forcing it.
-- Some `TODO.md` steps were not followed to the letter. That never blocked the run, and it taught me how I should have directed Claude from the start.
-
-**What Claude changed over time**
-- It kept `log.md` as a running record of coordinates, bounding boxes, bugs and lessons, and it kept a small memory of hard-won rules (splitter hangs, save crashes, restore quirks, pipeline limits).
-- It moved from slow in-game API calls to planning in Python and building over RCON, with dry-run placement checks and repair scripts after restores.
-- It turned recurring failures into checklists (see the lessons block at the bottom of `CLAUDE.md`) and corrected its own ratios: the as-built numbers in `TODO.md` Appendix A are what really reached 20 SPM.
-
-# What Broke Along the Way (and the Fix)
-| Problem | Fix |
-|---|---|
-| `/mcp` restarts, container restarts and tool timeouts wiped the world several times | `restore(<hash>)` plus a repair routine (reach bonuses, game speed, belts, oil field) |
-| Underground belts came back unpaired or reversed after every restore | Re-pair over RCON and check direction, not just pairing |
-| Splitters hung the MCP server; splitter filters were lost on restore | Place them over RCON; keep the list of filters/priorities and re-apply it |
-| Autosave / `game.server_save` crashed the server (FLE keeps functions in `storage`) | Autosave off, use FLE `commit`/`restore` |
-| Pipelines over ~300 tiles stopped flowing | A powered pump at most every 280 tiles |
-| Far-away builds (oil field B) silently vanished after a restore | Compare entity counts of remote builds after every restore |
-| `commit()` timed out at 4x game speed | Set speed to 1 for the commit, then back to 4 |
-| FLE reported a stale silo state at launch | Verify with a direct RCON query |
-| Science stuck below 20 SPM | Fixed in order: labs, plastic, circuits, lane clogs, steel and rails, yellow science |
-
-# Why This Matters as a Benchmark
-I want AI agents in general to get better at modded environments and at longer, more complex tasks. This run is my first data point: a vanilla 2.0 rocket launch with a handful of mods, directed by a beginner with markdown files and small prompts. The next step is the same method on heavier modded runs (my own favorites are Krastorio 2, Pyanodons and SeaBlock), where the agent has to cope with recipes and tooling it has never seen. [RETROSPECTIVE.md](RETROSPECTIVE.md) lists what a future agent needs to be good at, based on where this run stalled.
