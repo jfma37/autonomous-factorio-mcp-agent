@@ -33,7 +33,7 @@ claude --model sonnet --effort medium (or high)
 Call reconnect(), check view_history() / list_tags() to restore our latest checkpoint if the server reset on startup, verify fle://status, log.md, and TODO.md, and tell me which step in TODO.md is next.
 ```
 
--Connect the Live Factorio 2.0.73 Spectator Client (you need to download the correct version of the game from the main factorio.com website)
+- Connect the Live Factorio 2.0.73 Spectator Client (you need to download the correct version of the game from the main factorio.com website)
 1. Launch C:\FactorioSpectator\Factorio_2.0.73\bin\x64\factorio.exe.
 2. Click Multiplayer -> Connect to address, enter localhost XXX, and click Connect.
 3. To lock your camera onto Claude's character in real time, open chat (~ or Enter) and paste this one-line Lua tracker (press Up Arrow + Enter a second time if Factorio shows the achievement warning):
@@ -166,7 +166,7 @@ While initializing the project, I thought to myself, "Why shouldn't I style a li
 - Execute 8.1 Rocket Fuel & Dedicated Rocket Parts from TODO.md and stop.
 - Execute 8.2 Rocket Silo & Productivity Modules from TODO.md and stop.
 - Execute 8.3 Satellite Assembly from TODO.md and stop.
--Execute 8.4 Launch Rocket from TODO.md and stop.
+- Execute 8.4 Launch Rocket from TODO.md and stop.
 
 # Key Takeaways & Skills Demonstrated
 
