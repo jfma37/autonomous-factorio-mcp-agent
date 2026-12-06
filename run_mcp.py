@@ -7,3 +7,4 @@ with open(os.devnull, "w") as devnull, contextlib.redirect_stdout(devnull):
 
 sys.stdout = real_stdout
 mcp.run()
+
