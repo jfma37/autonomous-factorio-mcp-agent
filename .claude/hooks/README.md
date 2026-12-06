@@ -35,7 +35,7 @@ These hooks are automatically activated when you start a Claude Code session in 
 
 ### Viewing the Overlay
 Once the session starts, the overlay will be available at:
-- http://localhost:8081
+- http://localhost XXX
 
 ### Debugging
 Check logs at:

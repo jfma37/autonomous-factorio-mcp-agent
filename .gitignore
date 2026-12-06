@@ -4,10 +4,18 @@ __pycache__/
 *.pyc
 mods/*.zip
 mods/mod-settings.dat
-scenarios/
 *.zip
 .fle/
 config/config/
 
 .claude-code/
 .claude/hooks/auto_push.log
+
+# Local/private files (copy the *.example versions and fill in your own values)
+config/server-settings.json
+config/rconpw
+config/server-adminlist.json
+config/server-whitelist.json
+.mcp.json
+.claude/settings.local.json
+saves/

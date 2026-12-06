@@ -1,7 +1,7 @@
 ﻿{
   "env": {
-    "MCP_TIMEOUT": "600000",
-    "MCP_TOOL_TIMEOUT": "600000"
+    "MCP_TIMEOUT": "1800000",
+    "MCP_TOOL_TIMEOUT": "1800000"
   },
   "hooks": {
     "Stop": [

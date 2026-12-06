@@ -12,14 +12,14 @@ I hope this project will be able to provide with a fun insight on how AI works w
 2. Open PowerShell, navigate to your project folder, and start your existing container (do not use down -v):
 
 ```shell
-cd C:\projects\claude-code-plays-factorio
+cd <your project folder>
 docker compose start
 
 (If docker compose start says no container exists yet, run docker compose up -d instead.)
 ```
 
 - Launch Claude Code & Restore Your Latest Checkpoint
-1. In the same PowerShell window (PS C:\projects\claude-code-plays-factorio>), start Claude Code on medium effort:
+1. In the same PowerShell window (PS <your project folder>>), start Claude Code on medium effort:
 
 ```shell
 claude --model sonnet --effort medium (or high)
@@ -34,7 +34,7 @@ Call reconnect(), check view_history() / list_tags() to restore our latest check
 ```
 
 - Connect the Live Factorio 2.0.73 Spectator Client (you need to download the correct version of the game from the main factorio.com website)
-1. Launch C:\FactorioSpectator\Factorio_2.0.73\bin\x64\factorio.exe.
+1. Launch `bin\x64\factorio.exe` from your Factorio 2.0.73 spectator install folder.
 2. Click Multiplayer -> Connect to address, enter localhost XXX, and click Connect.
 3. To lock your camera onto Claude's character in real time, open chat (~ or Enter) and paste this one-line Lua tracker (press Up Arrow + Enter a second time if Factorio shows the achievement warning):
 
@@ -59,7 +59,7 @@ run_mcp.py (Stream-Isolated FastMCP Bridge)
 > TCP RCON (Port XXX)
 
 Docker Headless Factorio 2.0.73 Server
-- 4 vCPUs / 8 GB RAM | Custom Seed (3251852251) | Peaceful Mode
+- 4 vCPUs / 8 GB RAM | Custom Seed (44340) | Peaceful Mode
 - 40+ Injected Lua Agent/Admin Control Scripts
 
 > UDP Multiplayer (Port XXX)
@@ -70,12 +70,12 @@ Live Factorio 2.0.73 Spectator Client
 ## Cross-Platform Environment & Python Dependency Resolution
 - Challenge: The upstream factorio-learning-environment (FLE) repository assumed a Linux environment (run-envs.sh, Unix shell scripts, python3 symlinks) and defaulted to Python 3.14 on Windows, triggering dependency conflicts across fastmcp, mcp, pydocket, a2a-sdk, and dulwich.
 - Steps & Fixes:
-	1. Isolated Python 3.12 Environment: Initialized a dedicated uv virtual environment (C:\projects\claude-code-plays-factorio\.venv) pinned to Python 3.12 (requires-python = ">=3.12").
+	1. Isolated Python 3.12 Environment: Initialized a dedicated uv virtual environment (`.venv` in the project folder) pinned to Python 3.12 (requires-python = ">=3.12").
 	2. Transitive Dependency Pinning: Resolved incompatibilities by pinning fastmcp==2.12.4, pydocket<0.17 (avoiding breaking PrivateKeyJWTClientAuthenticator changes in 0.32+), mcp==1.16.0, and dulwich.
 	3. Library Patching: Stripped deprecated dependencies=["dulwich", "numpy", "pillow"] kwargs from FastMCP(...) inside fle\env\protocols\_mcp\__init__.py so the MCP server registered cleanly.
 
 ## Solving MCP stdio Protocol Pollution & Startup Timeouts
-- Challenge 1 (stdio JSON-RPC Handshake Corruption): During import, FLE printed legacy Gym deprecation banners and 27000: Loading action... RCON logs directly to stdout, breaking Claude Code's stdio JSON-RPC handshake.
+- Challenge 1 (stdio JSON-RPC Handshake Corruption): During import, FLE printed legacy Gym deprecation banners and XXX: Loading action... RCON logs directly to stdout, breaking Claude Code's stdio JSON-RPC handshake.
   	- Fix: Built a custom launcher (run_mcp.py) wrapping module imports in contextlib.redirect_stdout(devnull) before restoring sys.stdout and invoking mcp.run().
 - Challenge 2 (Cold-Boot Startup Timeout): Loading FLE's Lua control scripts into the live Factorio server took ~43 seconds against Claude Code's default 30-second startup ceiling (CONNECT_TIMEOUT).
 	- Fix: Configured "MCP_TIMEOUT": "300000" (5 minutes) and "MCP_TOOL_TIMEOUT": "300000" in .claude/settings.json.
@@ -234,3 +234,51 @@ Manage Power Infrastructure: Steam engine setups with boilers and offshore pumps
 Design Belt Systems: Complex logistics networks for material transport
 Research Technology: Automated lab setups for unlocking new capabilities
 Optimize Throughput: Calculate and implement efficient production ratios
+
+
+# Playthrough Result: Rocket Launched
+*(This section and the ones below were drafted by Claude from `log.md`, `TODO.md`, the checkpoint history and my own notes. The long version, with the full timeline, is in [RETROSPECTIVE.md](RETROSPECTIVE.md).)*
+
+The run is complete: every item of `TODO.md` Phases 0-8 is checked off, and a rocket carrying a satellite was launched (`rockets_launched = 1`). The final checkpoint is the commit tag `rocket-launched`.
+
+| What | Final state |
+|---|---|
+| Science | Red, green, blue, purple and yellow all at 20+ SPM (measured with free lab draw: red 36, green 30, blue 22.5, purple 25, yellow ~24) |
+| Labs | 13, lab-speed research, 2x productivity-module-1 each |
+| Power | 1 offshore pump : 20 boilers : 40 steam engines (36 MW) |
+| Oil | 8 pumpjacks over two oil fields (the farthest ~670 tiles from the base), 3 pipeline pumps, 2 advanced + 3 basic refineries, 4 plastic plants |
+| Copper | Home patch plus a second outpost ~500 tiles away (28 drills, 24 electric furnaces, ~720-belt trunk) |
+| Rocket | 1 silo with 4x productivity-module-3, rocket fuel block, satellite assembled and loaded, launched |
+| Timeline | Run 1 (Nov 25-26, 2026) was reset; the successful Run 2 started Dec 2 and launched Dec 6 (96 commits in the repo, most of them hook auto-saves) |
+| Model | Mostly Sonnet 5.5 on medium effort, sometimes high |
+
+# How the Human and the AI Improved Together
+This did not work from the first prompt, and the improvement went both ways.
+
+**What I (the human) changed over time**
+- I started by asking for whole processes ("build a smelting column, then x, then y, then z"). Those got stuck after a few minutes. Switching to one small, specific task per prompt (the micro-directives listed above) was the single biggest improvement.
+- I stepped in whenever MCP issues or tool timeouts hit: patching `tools.py`, writing custom Python and Lua helper scripts, editing files by hand, and tuning the mod stack (far-reach, infinite resources, feature flags).
+- I rewrote the `CLAUDE.md` that came with the cloned repo into a short, strict rulebook (68 KB down to ~7 KB), and I kept a `TODO.md` that Claude had to follow one item at a time.
+- Some early runs were wiped while I was still learning to code with Claude; some problems I could not fix at the time and I started over instead of forcing it.
+- Some `TODO.md` steps were not followed to the letter. That never blocked the run, and it taught me how I should have directed Claude from the start.
+
+**What Claude changed over time**
+- It kept `log.md` as a running record of coordinates, bounding boxes, bugs and lessons, and it kept a small memory of hard-won rules (splitter hangs, save crashes, restore quirks, pipeline limits).
+- It moved from slow in-game API calls to planning in Python and building over RCON, with dry-run placement checks and repair scripts after restores.
+- It turned recurring failures into checklists (see the lessons block at the bottom of `CLAUDE.md`) and corrected its own ratios: the as-built numbers in `TODO.md` Appendix A are what really reached 20 SPM.
+
+# What Broke Along the Way (and the Fix)
+| Problem | Fix |
+|---|---|
+| `/mcp` restarts, container restarts and tool timeouts wiped the world several times | `restore(<hash>)` plus a repair routine (reach bonuses, game speed, belts, oil field) |
+| Underground belts came back unpaired or reversed after every restore | Re-pair over RCON and check direction, not just pairing |
+| Splitters hung the MCP server; splitter filters were lost on restore | Place them over RCON; keep the list of filters/priorities and re-apply it |
+| Autosave / `game.server_save` crashed the server (FLE keeps functions in `storage`) | Autosave off, use FLE `commit`/`restore` |
+| Pipelines over ~300 tiles stopped flowing | A powered pump at most every 280 tiles |
+| Far-away builds (oil field B) silently vanished after a restore | Compare entity counts of remote builds after every restore |
+| `commit()` timed out at 4x game speed | Set speed to 1 for the commit, then back to 4 |
+| FLE reported a stale silo state at launch | Verify with a direct RCON query |
+| Science stuck below 20 SPM | Fixed in order: labs, plastic, circuits, lane clogs, steel and rails, yellow science |
+
+# Why This Matters as a Benchmark
+I want AI agents in general to get better at modded environments and at longer, more complex tasks. This run is my first data point: a vanilla 2.0 rocket launch with a handful of mods, directed by a beginner with markdown files and small prompts. The next step is the same method on heavier modded runs (my own favorites are Krastorio 2, Pyanodons and SeaBlock), where the agent has to cope with recipes and tooling it has never seen. [RETROSPECTIVE.md](RETROSPECTIVE.md) lists what a future agent needs to be good at, based on where this run stalled.
