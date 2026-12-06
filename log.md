@@ -459,3 +459,4 @@ RCON `create_entity`; the machines made a real satellite from real stock (no sat
 - Silo (33.5,148.5), bbox x 29..38, y 144..153; no entities placed. Pre-check over RCON: `rocket_silo_status = rocket_ready` (7), `rocket_parts = 100`, rocket inventory = 1 satellite. (FLE `get_entities` showed a stale `PREPARING_ROCKET_FOR_LAUNCH` / 98 parts, so check RCON, not the FLE status.)
 - `launch_rocket(silo)` returned `LAUNCHING_ROCKET`; the silo reached `rocket_flying` after ~15 s and `rockets_launched = 1` after ~30 s. The silo then went back to `rocket_ready` (it had parts for a next rocket, no satellite in it).
 - Final victory commit: commit tag `rocket-launched` = `5fe0938d`.
+
