@@ -440,3 +440,10 @@ All via RCON `create_entity` (no items consumed). Rocket zone (x 20..80, y 138..
 - **LDS / PU extension:** the two dead-end belts of the yellow block were extended south from y=111.5 to **y=142.5**: PU belt **x=33.5** (PU on the west lane), LDS+flying-robot-frame belt **x=34.5** (LDS lane 1, FRF lane 2; the silo inserters only take what rocket-part needs, FRF just backs up on its lane). These are the silo PU and LDS inputs. Rocket zone staging line: x=32.5 fuel, 33.5 PU, 34.5 LDS, all ending at y=142.5.
 - **Measured:** all 4 AM3 working, about 10-14 rocket fuel/min (4 AM3 cap = 10/min), fuel already at the end of the long belt. 720 fuel = about 70 min.
 - **Caveats:** (1) rocket fuel is oil-hungry (110 light-oil-eq per fuel): it shares light oil and petroleum with the plastic plants, so plastic/science can dip while the block runs. (2) After any restore re-check: both light crackers `active=true` (I toggled them off and on during tuning, they are ON), research queue. (3) Items arriving to the silo lanes are mixed; 8.2 should place the silo near x 36..45 and use long inserters.
+
+## 8.2 Rocket Silo & Productivity Modules (done 2026-12-06)
+RCON `create_entity`, no items consumed.
+- **Rocket silo** at (33.5,148.5), bbox x 29..38, y 144..153 (rocket-part recipe fixed). **4x productivity-module-3** inserted (module inventory verified). Status working, on grid net 1158, 0 low_power machines.
+- **Inputs:** 3 fast inserters (32.5/33.5/34.5, 143.5) pick from the belt dead ends (fuel x=32.5, PU x=33.5, LDS x=34.5, all end y=142.5) and drop into the silo top edge (y 144.7).
+- **Power:** medium poles (35.5, 115.5/123.5/131.5/139.5/143.5), linked to the yellow-block pole (35.5,107.5). The last pole powers the inserters and the silo.
+- First minute: 12 rocket parts crafted from the 20/20/20 buffer. 100 parts needed; the silo is now the sink for fuel, PU and LDS. Next: 8.3 satellite assembly (satellite must be inserted into the silo; keep x 29..38, y 154..., and the zone around free).
