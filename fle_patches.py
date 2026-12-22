@@ -6,6 +6,7 @@ inside .venv has to be edited by hand. The patches rely on FLE internals, which 
 pyproject.toml pins the exact version: go through this file again before raising it.
 """
 
+import ast
 import base64
 import contextlib
 import ctypes
@@ -24,6 +25,7 @@ import fastmcp
 import fle.env.instance
 from fle.commons.models.game_state import GameState
 from fle.env.lua_manager import LuaScriptManager
+from fle.env.namespace import FactorioNamespace
 from fle.env.tools.controller import Controller
 
 EXECUTE_TIMEOUT = 60  # seconds one execute() call may run
@@ -198,6 +200,30 @@ def _setup_tools_whole_map(self, instance):
 
 
 LuaScriptManager.setup_tools = _setup_tools_whole_map
+
+
+# --- execute(): a call to a function that does not exist was skipped without an error ---
+
+_execute_node = FactorioNamespace.execute_node
+
+
+def _execute_node_checked(self, node, eval_dict, parent_node=None):
+    """Run a statement, but let Python itself run a call to an unknown name.
+
+    FLE looks up the function of a call that is a statement of its own, and does nothing when
+    there is none. So `place_entitty(...)` went unnoticed, and the next line could print that
+    everything was placed. Python raises a NameError, which FLE already knows how to report.
+    """
+    call = node.value if isinstance(node, ast.Expr) else None
+    function = call.func if isinstance(call, ast.Call) else None
+    if isinstance(function, ast.Name) and function.id not in eval_dict:
+        self.line_value = node.lineno
+        eval(compile(ast.Expression(call), "file", "eval"), eval_dict)
+        return True
+    return _execute_node(self, node, eval_dict, parent_node)
+
+
+FactorioNamespace.execute_node = _execute_node_checked
 
 
 # --- RCON password: FLE hardcodes "factorio", the server takes it from config/rconpw ----

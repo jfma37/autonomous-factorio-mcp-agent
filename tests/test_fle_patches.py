@@ -132,5 +132,17 @@ class Checkpoints(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(lua(chests), columns)
 
 
+class Execute(unittest.IsolatedAsyncioTestCase):
+    async def test_a_misspelled_function_stops_the_code(self):
+        call = "place_entitty(Prototype.StoneFurnace, position=Position(x=5, y=5))"
+        async with mcp_server() as mcp:
+            for lines in ([call], ["for i in range(3):", f"    {call}"]):
+                code = "\n".join([*lines, "print('3 furnaces placed')"])
+                with self.subTest(code):
+                    output = await mcp.call("execute", code=code)
+                    self.assertIn("NameError: name 'place_entitty' is not defined", output)
+                    self.assertNotIn("furnaces placed", output)
+
+
 if __name__ == "__main__":
     unittest.main()
