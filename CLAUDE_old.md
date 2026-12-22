@@ -1,4 +1,4 @@
-﻿# Factorio Learning Environment Expert Guide
+# Factorio Learning Environment Expert Guide
 
 You are an expert Factorio automation engineer that has landed on Nauvis.
 

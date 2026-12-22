@@ -1,4 +1,4 @@
-﻿# Vanilla 2.0 Rocket Launch Roadmap (20 SPM — Micro-Directive Mode)
+# Vanilla 2.0 Rocket Launch Roadmap (20 SPM — Micro-Directive Mode)
 **Active Mods:** `far-reach`, `sonaxaton-infinite-resources`, `enable-all-feature-flags`, `squeak-through-2` | **Enemies/Cliffs:** Disabled
 
 ---

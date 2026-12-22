@@ -1,6 +1,7 @@
 """Start FLE's MCP server over stdio, with the patches from fle_patches.py applied."""
 
 import sys
+import warnings
 
 
 class ProtocolStdout:
@@ -19,6 +20,10 @@ class ProtocolStdout:
 
 
 sys.stdout = ProtocolStdout(sys.stdout)
+
+# Hide the deprecation warnings of FLE's libraries. filterwarnings("ignore") is not enough,
+# because fastmcp and authlib turn theirs back on when they are imported.
+warnings.showwarning = lambda *args, **kwargs: None
 
 from fle_patches import mcp  # noqa: E402
 
