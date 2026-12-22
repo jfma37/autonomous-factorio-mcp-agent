@@ -14,12 +14,15 @@ services:
       else
         START="--start-server-load-scenario open_world --map-gen-seed 44340"
       fi
+      # Keep only the printable characters, exactly like fle_patches.py does. A line break or
+      # byte order mark that an editor added to the file must not change the password.
+      RCON_PASSWORD=$$(tr -cd '!-~' < /opt/factorio/config/rconpw)
       exec /opt/factorio/bin/x64/factorio $$START \
         --port 34197 --server-settings /opt/factorio/config/server-settings.json \
         --map-gen-settings /opt/factorio/config/map-gen-settings.json \
         --map-settings /opt/factorio/config/map-settings.json \
         --server-banlist /opt/factorio/config/server-banlist.json --rcon-port 27015 \
-        --rcon-password "factorio" --server-whitelist /opt/factorio/config/server-whitelist.json \
+        --rcon-password "$${RCON_PASSWORD:?config/rconpw is empty}" --server-whitelist /opt/factorio/config/server-whitelist.json \
         --use-server-whitelist --server-adminlist /opt/factorio/config/server-adminlist.json \
         --mod-directory /opt/factorio/mods
     deploy:
@@ -36,9 +39,11 @@ services:
       timeout: 3s
       retries: 3
       start_period: 60s
+    # Only this computer can connect. Without 127.0.0.1 Docker opens both ports to the whole
+    # network, and on Linux it does so past firewalls such as UFW.
     ports:
-    - 34197:34197/udp
-    - 27000:27015/tcp
+    - 127.0.0.1:34197:34197/udp
+    - 127.0.0.1:27000:27015/tcp
     pull_policy: missing
     restart: unless-stopped
     user: factorio

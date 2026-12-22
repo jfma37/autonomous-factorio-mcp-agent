@@ -18,6 +18,7 @@ You are an expert Factorio automation engineer on Nauvis interacting via the **F
 ## 3. Core FLE Execution Rules
 - **No imports needed:** `Direction`, `Prototype`, `Technology`, `Resource`, `Position`, `BuildingBox`, `EntityStatus`, and all FLE methods are pre-imported in `execute()`.
 - **Resources vs. Tools:** Read state via `fle://status`, `fle://inventory`, `fle://position`, `fle://entities/{x}/{y}/{radius}`, `fle://metrics`, `fle://recipe/{name}`. Modify state via `execute(code)`, `reconnect()`.
+- **RCON:** The server listens on `127.0.0.1:27000`, and the password is in `config/rconpw`. Read it from there in every script, and never print it or write it to `log.md` or a note: those files are pushed to GitHub.
 - **API Quirks & Workarounds:**
   - **Underground belts:** `place_entity(Prototype.UndergroundBelt, position=pos, direction=D)` creates an **input**. For an **exit** flowing in direction `D`, place it facing the **opposite** direction first, then call `rotate_entity(b, D)`.
   - **Labs:** `place_entity(Prototype.Lab)` may raise `"[processing]"` even though the lab succeeds—verify via inventory/entities. Empty labs can error on `get_entity` (`'list' object has no attribute 'items'`); construct a `Lab(...)` object manually if inserting packs into an empty lab.

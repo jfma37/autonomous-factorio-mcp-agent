@@ -10,14 +10,17 @@ import base64
 import contextlib
 import ctypes
 import json
+import re
 import select
 import socket
 import threading
 import time
 import zlib
+from pathlib import Path
 
 import fastmcp
 
+import fle.env.instance
 from fle.commons.models.game_state import GameState
 from fle.env.tools.controller import Controller
 
@@ -54,6 +57,24 @@ def _clean_response_with_lanes(self, response):
 
 
 Controller.clean_response = _clean_response_with_lanes
+
+
+# --- RCON password: FLE hardcodes "factorio", the server takes it from config/rconpw ----
+
+
+def _rcon_password():
+    """Read the password like docker-compose.yml does: only the printable characters."""
+    try:
+        content = (Path(__file__).resolve().parent / "config" / "rconpw").read_bytes()
+    except FileNotFoundError:
+        raise SystemExit(
+            "config/rconpw is missing. Create it with `uv run python setup_local.py`, then "
+            "start the server with `docker compose up -d --wait`."
+        ) from None
+    return re.sub(rb"[^!-~]", b"", content).decode()
+
+
+fle.env.instance.RCON_PASSWORD = _rcon_password()
 
 
 # --- FastMCP: FLE still passes `dependencies`, which is deprecated since 2.11.4 --------

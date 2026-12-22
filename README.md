@@ -65,13 +65,13 @@ You need [Docker](https://docs.docker.com/get-started/get-docker/), [uv](https:/
 uv sync
 ```
 
-2. Create `.mcp.json` and the server config files from their `.example` versions. The script only creates what is missing, so it never overwrites your own settings:
+2. Create `.mcp.json` and the server config files from their `.example` versions, with a random RCON password in `config/rconpw`. The script only creates what is missing, so it never overwrites your own settings:
 
 ```shell
 uv run python setup_local.py
 ```
 
-3. Put your Factorio username in `config/server-whitelist.json` and `config/server-adminlist.json`. Otherwise the server won't let you in to watch.
+3. Put your Factorio username in `config/server-whitelist.json` and `config/server-adminlist.json`. Otherwise the server won't let you in to watch, or won't let you run the camera script below.
 4. Download these three mods as .zip files into `mods/` (the Mod Portal asks for a Factorio account). Take exactly these versions: the newer ones of Enable all Feature Flags and Squeak Through 2 are for Factorio 2.1. Don't skip this step, because the server also starts without the mods and doesn't complain, but then the world isn't the one `CLAUDE.md` describes.
 
 | Mod | Version | Downloads |
@@ -82,7 +82,7 @@ uv run python setup_local.py
 
 `far-reach` 2.0.2 is already in the repo, because its default settings are changed.
 
-5. Create and start the server. The command returns once the server is ready for FLE:
+5. Create and start the server. The command returns once the server is ready for FLE. If you change `config/rconpw` later, run `docker compose restart`, because the server only reads the password when it starts:
 
 ```shell
 docker compose up -d --wait
@@ -95,13 +95,11 @@ Start the server before Claude Code. FLE connects to it as soon as Claude Code s
 ## How to start-up the FLE and how I followed the AI's movements
 - Start Docker Desktop & Boot the Existing Factorio Server
 1. Open Docker Desktop from the Windows Start Menu and wait until the bottom-left indicator turns green (Engine running).
-2. Open PowerShell, navigate to your project folder, and start your existing container (do not use down -v):
+2. Open PowerShell, navigate to your project folder, and start the server (do not use down -v). This also creates the container if there is none yet, and updates it when `docker-compose.yml` has changed:
 
 ```shell
 cd <your project folder>
-docker compose start
-
-(If docker compose start says no container exists yet, run docker compose up -d instead.)
+docker compose up -d --wait
 ```
 
 - Launch Claude Code & Restore Your Latest Checkpoint
@@ -121,7 +119,7 @@ Call reconnect(), check view_history() / list_tags() to restore our latest check
 
 - Connect the Live Factorio 2.0.73 Spectator Client (you need to download the correct version of the game from the main factorio.com website)
 1. Launch `bin\x64\factorio.exe` from your Factorio 2.0.73 spectator install folder.
-2. Click Multiplayer -> Connect to address, enter `localhost:34197`, and click Connect.
+2. Click Multiplayer -> Connect to address, enter `127.0.0.1:34197`, and click Connect. The server only accepts connections from the computer it runs on.
 3. To lock your camera onto Claude's character in real time, open chat (~ or Enter) and paste this one-line Lua tracker (press Up Arrow + Enter a second time if Factorio shows the achievement warning):
 
 ```lua
