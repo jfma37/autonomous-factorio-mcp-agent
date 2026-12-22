@@ -49,12 +49,48 @@ I want AI agents in general to get better at modded environments and at longer, 
 
 
 # My Overview
-## At the end you'll find the cloned repo description!
+## At the end you'll find the credits for the repo I cloned!
 Hello! I'm jfma37, a Factorio enthusiast (completed Krastorio 2 and Pyanodons a couple times now and waiting for SeaBlock 2.1), and I began this project as a total noob at coding and AI. What I have in mind for this project is to make Claude Code play Factorio until it completes it, no Space Age DLC unfortunately, as it would break lots of things imo, and then use the data collected as a benchmark to possibly try the same method for modded runs! Everything was done mostly in Sonnet 5.5 on Medium Effort, besides sometimes switching to High Effort.
 
 The main repo framework is not mine, as I cloned it, although I did make some substantial modifications in how it runs and works, all by trial-and-error while actually learning how to code! Surprisingly, it wasn't as difficult as I'd imagined, but I'm sure an epxperienced coder/developer would be able to optimize everything even more than I already will.
 
 I hope this project will be able to provide with a fun insight on how AI works with lots of data at hand, managing multiple tasks and respecting a given order of events to bring to completion.
+
+## First-time setup
+You need [Docker](https://docs.docker.com/get-started/get-docker/), [uv](https://docs.astral.sh/uv/getting-started/installation/) and Claude Code. To watch the run you also need Factorio 2.0.73. Run the commands from the project folder.
+
+1. Install the Python environment:
+
+```shell
+uv sync
+```
+
+2. Create `.mcp.json` and the server config files from their `.example` versions. The script only creates what is missing, so it never overwrites your own settings:
+
+```shell
+uv run python setup_local.py
+```
+
+3. Put your Factorio username in `config/server-whitelist.json` and `config/server-adminlist.json`. Otherwise the server won't let you in to watch.
+4. Download these three mods as .zip files into `mods/` (the Mod Portal asks for a Factorio account). Take exactly these versions: the newer ones of Enable all Feature Flags and Squeak Through 2 are for Factorio 2.1. Don't skip this step, because the server also starts without the mods and doesn't complain, but then the world isn't the one `CLAUDE.md` describes.
+
+| Mod | Version | Downloads |
+|---|---|---|
+| Enable all Feature Flags | 1.0.2 | [enable-all-feature-flags](https://mods.factorio.com/mod/enable-all-feature-flags/downloads) |
+| Infinite Resources | 0.4.9 | [sonaxaton-infinite-resources](https://mods.factorio.com/mod/sonaxaton-infinite-resources/downloads) |
+| Squeak Through 2 | 0.1.5 | [squeak-through-2](https://mods.factorio.com/mod/squeak-through-2/downloads) |
+
+`far-reach` 2.0.2 is already in the repo, because its default settings are changed.
+
+5. Create and start the server. The command returns once the server is ready for FLE:
+
+```shell
+docker compose up -d --wait
+```
+
+6. To watch, copy everything in `mods/` to the mods folder of your Factorio 2.0.73 client, so both sides run the same mods.
+
+Start the server before Claude Code. FLE connects to it as soon as Claude Code starts the MCP server, and that fails if the server is down.
 
 ## How to start-up the FLE and how I followed the AI's movements
 - Start Docker Desktop & Boot the Existing Factorio Server
@@ -85,7 +121,7 @@ Call reconnect(), check view_history() / list_tags() to restore our latest check
 
 - Connect the Live Factorio 2.0.73 Spectator Client (you need to download the correct version of the game from the main factorio.com website)
 1. Launch `bin\x64\factorio.exe` from your Factorio 2.0.73 spectator install folder.
-2. Click Multiplayer -> Connect to address, enter localhost XXX, and click Connect.
+2. Click Multiplayer -> Connect to address, enter `localhost:34197`, and click Connect.
 3. To lock your camera onto Claude's character in real time, open chat (~ or Enter) and paste this one-line Lua tracker (press Up Arrow + Enter a second time if Factorio shows the achievement warning):
 
 ```lua
@@ -106,13 +142,13 @@ run_mcp.py (Stream-Isolated FastMCP Bridge)
 - Python 3.12 (.venv) | Stock FLE + fle_patches.py (~2s execution latency)
 - Exposes Live Game & Checkpoint Tools (execute, commit, restore, etc.)
 
-> TCP RCON (Port XXX)
+> TCP RCON (Port 27000)
 
 Docker Headless Factorio 2.0.73 Server
 - 4 vCPUs / 8 GB RAM | Custom Seed (44340) | Peaceful Mode
 - 40+ Injected Lua Agent/Admin Control Scripts
 
-> UDP Multiplayer (Port XXX)
+> UDP Multiplayer (Port 34197)
 
 Live Factorio 2.0.73 Spectator Client
 - Whitelisted Localhost Connection + Tick-Synced Camera Lock
@@ -125,7 +161,7 @@ Live Factorio 2.0.73 Spectator Client
 	3. Library Patching: Stripped deprecated dependencies=["dulwich", "numpy", "pillow"] kwargs from FastMCP(...) so the MCP server registered cleanly. This patch and the ones to FLE's MCP tools described below live in fle_patches.py, which run_mcp.py loads at startup, so `uv sync` on a fresh clone is enough and nothing inside `.venv` is edited by hand.
 
 ## Solving MCP stdio Protocol Pollution & Startup Timeouts
-- Challenge 1 (stdio JSON-RPC Handshake Corruption): During import, FLE printed legacy Gym deprecation banners and XXX: Loading action... RCON logs directly to stdout, breaking Claude Code's stdio JSON-RPC handshake.
+- Challenge 1 (stdio JSON-RPC Handshake Corruption): During import, FLE printed legacy Gym deprecation banners and 27000: Loading action... RCON logs directly to stdout, breaking Claude Code's stdio JSON-RPC handshake.
   	- Fix: Built a custom launcher (run_mcp.py) that sends everything FLE prints to stderr for the whole session, so only JSON-RPC messages reach stdout. The first version only covered the imports, and a print during a later tool call could still swallow a reply.
 - Challenge 2 (Cold-Boot Startup Timeout): Loading FLE's Lua control scripts into the live Factorio server took ~43 seconds against Claude Code's default 30-second startup ceiling (CONNECT_TIMEOUT).
 	- Fix: Configured "MCP_TIMEOUT": "300000" (5 minutes) and "MCP_TOOL_TIMEOUT": "300000" in .claude/settings.json.
@@ -139,7 +175,7 @@ Live Factorio 2.0.73 Spectator Client
 	- sonaxaton-infinite-resources: Eliminates ore and oil well depletion so the agent focuses on expansion rather than outpost teardown.
 	- squeak-through-2: Shrinks entity hitboxes to prevent character pathing collisions in dense builds.
 	- far-reach (Custom AI Tuning): Modified mods/far-reach/settings.lua (default_value = 5000 for build, reach, and resource-reach; 1000 for item-drop; 0 for item-pickup to prevent belt-vacuum inventory clogs) and deleted cached mods/mod-settings.dat so Factorio regenerated clean AI reach defaults.
-- Live Spectating: Configured config/server-whitelist.json on localhost XXX with an on_tick Lua camera-tracking script to follow Claude's character in real time.
+- Live Spectating: Configured config/server-whitelist.json on localhost:34197 with an on_tick Lua camera-tracking script to follow Claude's character in real time.
 
 ## Eliminating execute() Latency & RCON Desyncs (fle_patches.py)
 - Challenge 1 (120-Second Per-Call Bottleneck): As the factory grew into Phase 4+, every execute() call began taking >120 seconds because FLE serialized the full GameState, ran a pure-Python dulwich Git commit (vcs.commit(...)), wrote state dumps to /tmp/factorio_game_state.json, and sent 3 extra RCON round-trips (teleport, kill_all_units, rendering.clear()) after every call.
@@ -226,65 +262,5 @@ While initializing the project, I thought to myself, "Why shouldn't I style a li
 - Systems & DevOps Engineering: Docker resource tuning, RCON/Lua IPC debugging, dependency resolution with uv, and event-driven Git automation.
 - Prompt & Constraint Engineering: Translating domain-specific math (belt throughput, machine ratios, 2D spatial zoning) into deterministic guardrails that keep LLM execution fast, accurate, and token-efficient.
 
-# Claude Code Plays Factorio
-This repository makes it easy for you to build your own Claude Code agents to play Factorio.
-
-```shell
-# Clone this repo
-git clone https://github.com/JackHopkins/claude-code-plays-factorio.git
-cd claude-code-plays-factorio
-
-# Install FLE
-uv add factorio-learning-environment
-
-# Start open world
-fle cluster start -s open_world
-
-# Run Claude Code
-claude
-```
-
-
-# Cloned Repo
-## Overview
-This project connects Claude AI to Factorio via the [Factorio Learning Environment](https://github.com/JackHopkins/factorio-learning-environment), allowing Claude to write and execute Python code to build factories, automate production lines, and solve complex engineering challenges in the game. Claude interacts with the game world through a resource-based API, making decisions and building increasingly sophisticated automated systems.
-
-## How It Works
-Claude operates as an expert automation engineer within Factorio's world of Nauvis. The system provides:
-
-- **Code Execution:** Claude writes Python scripts to perform game actions
-- **Resource Observation:** Real-time access to game state through REST-like resources
-- **Version Control:** Git-like commit/restore system for rapid iteration and experimentation
-- **Visualization:** Factory state rendering for debugging and monitoring
-- **Persistent Memory:** Local workspace for maintaining knowledge between sessions
-
-## Key Components
-
-- Resources (fle://): Read-only access to game state (inventory, entities, position, etc.)
-- Tools: State-modifying actions (execute code, render views, version control)
-- Workspace: Local filesystem for documentation, notes, and learning patterns
-
-## API Overview
-
-### Resources (Observation)
-fle://status - Connection status
-fle://entities/{x}/{y}/{radius} - Entity information in area
-fle://inventory - Current inventory
-fle://position - Player position
-fle://recipe/{name} - Recipe details
-fle://metrics - Production statistics
-fle://render/{x}/{y} - Visual factory state
-
-### Tools (Actions)
-execute(code) - Run Python code
-commit(tag, message) - Save game state
-restore(ref) - Revert to previous state
-render(x, y) - Generate visualization
-
-Claude can:
-Build Mining Operations: Automated ore extraction with self-fueling systems
-Create Production Lines: Multi-stage processing from raw materials to finished goods
-Manage Power Infrastructure: Steam engine setups with boilers and offshore pumps
-Design Belt Systems: Complex logistics networks for material transport
-Research Technology: Automated lab setups for unlocking new capabilities
-Optimize Throughput: Calculate and implement efficient production ratios
+# Credits
+This project started as a clone of [claude-code-plays-factorio](https://github.com/JackHopkins/claude-code-plays-factorio) by Jack Hopkins, and it runs on his [Factorio Learning Environment](https://github.com/JackHopkins/factorio-learning-environment) (FLE). To install this project, follow [First-time setup](#first-time-setup) and not the steps in those two repositories: they start a different server, without these mods and patches.

@@ -1,8 +1,10 @@
 {
   "mcpServers": {
     "factorio-fle": {
-      "command": ".venv/Scripts/python.exe",
+      "command": "uv",
       "args": [
+        "run",
+        "python",
         "run_mcp.py"
       ]
     }

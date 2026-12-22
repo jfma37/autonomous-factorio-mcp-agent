@@ -16,6 +16,7 @@ config/server-settings.json
 config/rconpw
 config/server-adminlist.json
 config/server-whitelist.json
+config/server-banlist.json
 .mcp.json
 .claude/settings.local.json
 saves/
