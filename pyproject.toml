@@ -1,7 +1,7 @@
 [project]
-name = "claude-code-plays-factorio"
+name = "autonomous-factorio-mcp-agent"
 version = "0.1.0"
-description = "Add your description here"
+description = "Claude Code plays Factorio 2.0 up to the rocket launch, through the MCP server of the Factorio Learning Environment (FLE)"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
@@ -13,11 +13,3 @@ dependencies = [
     "pydantic<2.12",
     "pydocket<0.17",
 ]
-
-[project.scripts]
-claude-code-plays-factorio = "claude_code_plays_factorio:main"
-
-[build-system]
-requires = ["uv_build>=0.13.10,<0.14.0"]
-build-backend = "uv_build"
-
