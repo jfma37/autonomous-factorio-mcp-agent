@@ -9,6 +9,7 @@ pyproject.toml pins the exact version: go through this file again before raising
 import base64
 import contextlib
 import ctypes
+import functools
 import json
 import re
 import select
@@ -22,12 +23,14 @@ import fastmcp
 
 import fle.env.instance
 from fle.commons.models.game_state import GameState
+from fle.env.lua_manager import LuaScriptManager
 from fle.env.tools.controller import Controller
 
 EXECUTE_TIMEOUT = 60  # seconds one execute() call may run
 STOP_TIMEOUT = 10  # seconds to wait for timed-out code to stop
 CONNECT_TIMEOUT = 30  # seconds to wait for the server to accept a new connection
 DEFAULT_RADIUS = 30  # tiles get_entities() scans when no radius is given
+ENTITIES_PER_MESSAGE = 2000  # how many entities of a checkpoint go into one RCON answer
 
 
 # --- Splitters: get_entities() never returned next to one that carried items -----------
@@ -57,6 +60,144 @@ def _clean_response_with_lanes(self, response):
 
 
 Controller.clean_response = _clean_response_with_lanes
+
+
+# --- Checkpoints: FLE only saved what was within 500 tiles of the spawn ----------------
+
+
+def _lua(instance, script):
+    """Run Lua in the game and return the value it returns.
+
+    The game compresses the answer, because the RCON client needs time that grows with the
+    square of its length: minutes for a few megabytes.
+    """
+    code = " ".join(script.split())  # an RCON command can't contain line breaks
+    answer = instance.rcon_client.send_command(
+        "/sc rcon.print(helpers.encode_string(helpers.table_to_json("
+        f"{{pcall(function() {code} end)}})))"
+    )
+    if not answer:
+        raise RuntimeError("the game did not answer")
+    ok, *result = json.loads(zlib.decompress(base64.b64decode(answer)))
+    if not ok:
+        raise RuntimeError(*result)
+    return result[0] if result else None
+
+
+# FLE's own function still collects the entities, this tells it how far to look. Searching
+# the whole map is no option: that takes minutes, even when there is nothing on it.
+_READ_WORLD = """
+local character = storage.agent_characters[1]
+local distance = 500
+for _, filter in pairs({{force = character.force}, {name = "item-on-ground"}}) do
+    for _, entity in pairs(character.surface.find_entities_filtered(filter)) do
+        distance = math.max(distance, math.abs(entity.position.x), math.abs(entity.position.y))
+    end
+end
+saved_world = storage.actions.save_entity_state(1, distance + 1, false, false, true)
+return #saved_world
+"""
+
+# FLE's own function also builds everything again, with three things done before it runs:
+# - FLE's reset skips some kinds of buildings. They would stand there twice after this.
+# - A restarted server has only generated 800 tiles around the spawn, so the land under
+#   buildings farther out is generated first.
+# - One entity that the game refuses to create stops the function halfway, so ghosts and the
+#   like are left out. A building is what an item places, except for FLE's own placeholders.
+_BUILD_WORLD = """
+local surface, force = storage.agent_characters[1].surface, storage.agent_characters[1].force
+for _, entity in pairs(surface.find_entities_filtered({force = force})) do
+    if entity.valid and entity.type ~= "character" then entity.destroy() end
+end
+local known, buildings, missing = {}, {}, {}
+for _, state in pairs(helpers.json_to_table(helpers.decode_string("%s"))) do
+    local prototype = prototypes.entity[state.name]
+    local building = prototype and prototype.items_to_place_this
+        and prototype.type ~= "simple-entity-with-owner"
+    if building or state.name == "character" or state.name == "item-on-ground" then
+        table.insert(known, state)
+        surface.request_to_generate_chunks(state.position, 1)
+    end
+    if building or not prototype then table.insert(buildings, state) end
+end
+surface.force_generate_chunk_requests()
+local complete, problem = pcall(storage.actions.load_entity_state, 1, helpers.table_to_json(known))
+for _, state in pairs(buildings) do
+    if not prototypes.entity[state.name] or not surface.find_entity(state.name, state.position) then
+        table.insert(missing, state.name .. " at (" .. state.position.x .. ", " .. state.position.y .. ")")
+    end
+end
+return {buildings = #buildings, missing = missing, problem = not complete and problem or nil}
+"""
+
+
+def _unpack(value):
+    """Undo how FLE's Lua packs values: text in quotes, numbers as text, lists from "1"."""
+    if isinstance(value, dict):
+        return {key: _unpack(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return {str(i): _unpack(item) for i, item in enumerate(value, 1)}
+    if isinstance(value, str):
+        with contextlib.suppress(ValueError):
+            return json.loads(value)
+    return value
+
+
+def _save_world(instance, **_options):
+    """Read every building on the map, in the same format as FLE's own checkpoints."""
+    count = _lua(instance, _READ_WORLD)
+    entities = []
+    for first in range(1, count + 1, ENTITIES_PER_MESSAGE):
+        last = first + ENTITIES_PER_MESSAGE - 1
+        entities += _lua(instance, f"return {{table.unpack(saved_world, {first}, {last})}}")
+    _lua(instance, "saved_world = nil")
+
+    entities = [_unpack(entity) for entity in entities]
+    for entity in entities:
+        if entity["name"] == "character":
+            entity["whole_map"] = True  # older checkpoints don't have this
+    return base64.b64encode(zlib.compress(json.dumps(entities).encode())).decode()
+
+
+def _load_world(instance, world, **_options):
+    """Build a checkpoint's entities again and leave a report about it for restore()."""
+    try:
+        result = _lua(instance, _BUILD_WORLD % world)
+    except Exception as error:  # FLE would drop it and report success
+        instance.restore_report = f"WARNING: its buildings did not come back: {error}"
+        return
+    missing = result["missing"]
+    report = f"{result['buildings']} buildings are back."
+    if missing:
+        listed = ", ".join(missing[:10])
+        if len(missing) > 10:
+            listed += f" and {len(missing) - 10} more"
+        report = (
+            f"WARNING: {len(missing)} of {result['buildings']} buildings did not come back: "
+            f"{listed}."
+        )
+    if "problem" in result:
+        report += f" The game stopped with: {result['problem']}."
+    entities = json.loads(zlib.decompress(base64.b64decode(world)))
+    if not any(entity.get("whole_map") for entity in entities):
+        report += (
+            " WARNING: this older checkpoint only covers 500 tiles around the spawn. Anything "
+            "that was built farther away is not in it."
+        )
+    instance.restore_report = report
+
+
+_setup_tools = LuaScriptManager.setup_tools
+
+
+def _setup_tools_whole_map(self, instance):
+    _setup_tools(self, instance)
+    for namespace in instance.namespaces:
+        namespace._save_entity_state = functools.partial(_save_world, instance)
+        namespace._load_entity_state = functools.partial(_load_world, instance)
+
+
+LuaScriptManager.setup_tools = _setup_tools_whole_map
 
 
 # --- RCON password: FLE hardcodes "factorio", the server takes it from config/rconpw ----
@@ -332,13 +473,13 @@ async def commit(tag_name: str, message: str = None) -> str:
     except Exception as error:
         return f"Not saved, there is no RCON connection: {error}"
 
-    # When reading the world fails, FLE returns nothing or an error text and carries on.
-    # Saving that would replace the newest checkpoint with an empty world.
-    world = GameState.from_instance(instance)
+    try:
+        world = GameState.from_instance(instance)
+    except Exception as error:
+        return f"Not saved, reading the world failed: {error}. Try again."
+    if not _connection_ok(instance):
+        return "Not saved, the RCON connection broke while reading the world. Try again."
     entities = json.loads(zlib.decompress(base64.b64decode(world.entities)))
-    if isinstance(entities, str) or not _connection_ok(instance):
-        reason = entities if isinstance(entities, str) else "the RCON connection broke"
-        return f"Not saved, reading the world failed: {reason}. Try again."
 
     # FLE's version tags the last commit first and never moves a tag that is already on
     # disk. Without a commit per execute() that made tags point one checkpoint too early.
@@ -370,10 +511,11 @@ async def restore(ref: str) -> str:
         _ensure_connection(instance)
     except Exception as error:
         return f"Not restored, there is no RCON connection: {error}"
+    instance.restore_report = ""
     result = await _fle_restore(ref)
     if not _connection_ok(instance):
         return "Not restored completely, the RCON connection broke. Try again."
-    return result
+    return f"{result}. {instance.restore_report}" if instance.restore_report else result
 
 
 @_replace_tool

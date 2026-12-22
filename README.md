@@ -41,8 +41,8 @@ This did not work from the first prompt, and the improvement went both ways.
 | Splitters hung the MCP server; splitter filters were lost on restore | Place them over RCON; keep the list of filters/priorities and re-apply it |
 | Autosave / `game.server_save` crashed the server (FLE keeps functions in `storage`) | Autosave off, use FLE `commit`/`restore` |
 | Pipelines over ~300 tiles stopped flowing | A powered pump at most every 280 tiles |
-| Far-away builds (oil field B) silently vanished after a restore | Compare entity counts of remote builds after every restore |
-| `commit()` timed out at 4x game speed | Set speed to 1 for the commit, then back to 4 |
+| Far-away builds (oil field B) silently vanished after a restore | Compare entity counts of remote builds after every restore. The cause was FLE's limit of 500 tiles around the spawn, so `fle_patches.py` now saves the whole map |
+| `commit()` timed out at 4x game speed | Set speed to 1 for the commit, then back to 4. The speed was not the cause: FLE needs over 10 minutes to transfer a factory this size, `fle_patches.py` about 3 seconds |
 | FLE reported a stale silo state at launch | Verify with a direct RCON query |
 | Science stuck below 20 SPM | Fixed in order: labs, plastic, circuits, lane clogs, steel and rails, yellow science |
 
@@ -93,6 +93,12 @@ docker compose up -d --wait
 6. To watch, copy everything in `mods/` to the mods folder of your Factorio 2.0.73 client, so both sides run the same mods.
 
 Start the server before Claude Code. FLE connects to it as soon as Claude Code starts the MCP server, and that fails if the server is down.
+
+After a change to `fle_patches.py`, run its tests. They start a second, temporary server and leave your factory alone:
+
+```shell
+uv run python -m unittest discover tests
+```
 
 ## How to start-up the FLE and how I followed the AI's movements
 - Start Docker Desktop & Boot the Existing Factorio Server
@@ -187,6 +193,8 @@ Live Factorio 2.0.73 Spectator Client
 		3. execute() now stops code that runs longer than 60 seconds and opens a new RCON connection before it answers. Otherwise the old code keeps building in the background and its replies end up in later calls.
 		4. commit() and restore() refuse to run without a working connection. FLE's versions report success and save or load an empty world.
 - Challenge 3 (Slow A Pathfinding & Underground Belt Quirks):* Injected place_line(), place_poles(), and place_underground_pair() directly into the FLE execution namespace to place straight belt/pipe runs, evenly spaced power grids, and paired underground exits in single fast loops.
+- Challenge 4 (Incomplete and Slow Checkpoints): FLE's commit() and restore() only covered 500 tiles around the spawn, which is why oil field B vanished after every restore, and one entity that the game can't create (such as a ghost) stopped a restore halfway. A commit of the finished factory also took over 10 minutes, because FLE's RCON client needs time that grows with the square of an answer's length.
+	- Fix: commit() saves every building on the map in a compressed transfer (about 3 seconds for the finished factory). restore() first generates the land under far-away buildings, then reports how many came back and lists the ones that didn't.
 
 ## 4x Engine Simulation Speed & Save Crash Resolution
 - 4x Simulation Speed (game.speed = 4): Added a script.on_nth_tick(1, ...) hook in scenarios/open_world/control.lua (and applied via RCON) running the headless server at 240 UPS (4x speed), cutting smelting, belt saturation, and research wait times by 75%.

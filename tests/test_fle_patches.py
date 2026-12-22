@@ -1,0 +1,136 @@
+"""Regression tests for fle_patches.py against a real Factorio server.
+
+    uv run python -m unittest discover tests
+
+They need Docker and take a minute or two. Everything happens in a temporary copy of this
+folder with a container, port, password and checkpoints of its own, so your factory and its
+checkpoints are not touched, even while they are running.
+"""
+
+import asyncio
+import contextlib
+import shutil
+import socket
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+from factorio_rcon import RCONClient
+from mcp import ClientSession, StdioServerParameters
+from mcp.client.stdio import stdio_client
+
+REPO = Path(__file__).resolve().parent.parent
+NOT_COPIED = (".git", ".venv", ".claude-code", ".fle", ".mcp.json", "docs", "rconpw", "saves")
+
+# FLE connects to every container with "factorio_" in its name and resets its world. That is
+# why the test server is called something else, and why FLE only gets to see that one here.
+SERVICE = "testserver"
+LAUNCHER = """
+import runpy, sys
+stdout, sys.stdout = sys.stdout, sys.stderr
+import fle.commons.cluster_ips, fle.env.gym_env.registry
+only_the_test_server = lambda: (["127.0.0.1"], [{game_port}], [{rcon_port}])
+fle.commons.cluster_ips.get_local_container_ips = only_the_test_server
+fle.env.gym_env.registry.get_local_container_ips = only_the_test_server
+sys.stdout = stdout
+runpy.run_path("run_mcp.py", run_name="__main__")
+"""
+
+
+def free_port(kind):
+    with socket.socket(socket.AF_INET, kind) as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+def compose(*args):
+    subprocess.run(
+        ["docker", "compose", "-p", "fle-patches-test", *args],
+        cwd=copy, check=True, capture_output=True, text=True,
+    )
+
+
+def setUpModule():
+    global copy, game_port, rcon_port
+    folder = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+    unittest.addModuleCleanup(folder.cleanup)
+    copy = Path(folder.name).resolve() / "copy"
+    shutil.copytree(REPO, copy, ignore=shutil.ignore_patterns(*NOT_COPIED))
+    subprocess.run([sys.executable, "setup_local.py"], cwd=copy, check=True, capture_output=True)
+
+    game_port, rcon_port = free_port(socket.SOCK_DGRAM), free_port(socket.SOCK_STREAM)
+    file = copy / "docker-compose.yml"
+    text = file.read_text(encoding="utf-8")
+    for old, new in (
+        ("factorio_0:", f"{SERVICE}:"),
+        ("127.0.0.1:34197:", f"127.0.0.1:{game_port}:"),
+        ("127.0.0.1:27000:", f"127.0.0.1:{rcon_port}:"),
+    ):
+        assert text.count(old) == 1, f"docker-compose.yml has changed: {old}"
+        text = text.replace(old, new)
+    file.write_text(text, encoding="utf-8")
+    launcher = LAUNCHER.format(game_port=game_port, rcon_port=rcon_port)
+    (copy / "launcher.py").write_text(launcher, encoding="utf-8")
+
+    for name in ("saves", ".fle/data/_screenshots", "mods"):
+        (copy / name).mkdir(parents=True, exist_ok=True)
+        (copy / name).chmod(0o777)  # on Linux the container writes as a user of its own
+    unittest.addModuleCleanup(compose, "down", "-t", "1")
+    compose("up", "-d", "--wait")
+
+
+def lua(script):
+    """Run Lua in the game over a connection of our own."""
+    password = (copy / "config" / "rconpw").read_text()
+    with contextlib.closing(RCONClient("127.0.0.1", rcon_port, password)) as client:
+        return client.send_command(f"/sc {script}")
+
+
+@contextlib.asynccontextmanager
+async def mcp_server():
+    """Start the MCP server like Claude Code does. That also resets the world."""
+    server = StdioServerParameters(command=sys.executable, args=["launcher.py"], cwd=copy)
+    with open(copy / "mcp.log", "a") as log:
+        async with stdio_client(server, errlog=log) as streams, ClientSession(*streams) as session:
+            await session.initialize()
+
+            async def call(tool, **arguments):
+                return (await session.call_tool(tool, arguments)).content[0].text
+
+            async def read(uri):
+                return (await session.read_resource(uri)).contents[0].text
+
+            session.call, session.read = call, read
+            yield session
+
+
+class Checkpoints(unittest.IsolatedAsyncioTestCase):
+    async def test_buildings_beyond_500_tiles_come_back(self):
+        columns = "-1500.5 -670.5 -510.5 -490.5 -300.5"
+        chests = (
+            'local x = {} for _, chest in pairs(game.surfaces[1].find_entities_filtered{name = "iron-chest"}) '
+            'do table.insert(x, chest.position.x) end table.sort(x) rcon.print(table.concat(x, " "))'
+        )
+        async with mcp_server() as mcp:
+            await mcp.read("fle://status")
+            for x in columns.split():
+                lua(f'game.surfaces[1].create_entity{{name = "iron-chest", position = {{{x}, 0.5}}, force = "player"}}')
+            self.assertEqual(lua(chests), columns)
+            self.assertIn("Saved", await mcp.call("commit", tag_name="far"))
+            self.assertIn("5 buildings are back", await mcp.call("restore", ref="far"))
+            self.assertEqual(lua(chests), columns)
+
+        # A restarted server has not generated the land under the farthest chest yet.
+        await asyncio.to_thread(compose, "restart", "-t", "1")
+        await asyncio.to_thread(compose, "up", "-d", "--wait")
+        async with mcp_server() as mcp:
+            await mcp.read("fle://status")
+            self.assertEqual(lua(chests) or "", "")
+            self.assertIn("5 buildings are back", await mcp.call("restore", ref="far"))
+            self.assertEqual(lua(chests), columns)
+
+
+if __name__ == "__main__":
+    unittest.main()
