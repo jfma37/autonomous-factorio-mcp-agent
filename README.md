@@ -199,6 +199,8 @@ Live Factorio 2.0.73 Spectator Client
 	- Fix: execute() stops at that line with a NameError and suggests similar names.
 - Challenge 6 (Missing Recipe File): fle://recipe/{name} and fle://prototypes always failed, because FLE 0.4.3 looks for a recipes.jsonl that is not in its package.
 	- Fix: Both read the recipes from the running game, so they also match its mods.
+- Challenge 7 (False "Failed to connect"): The first fle://status of every session reported a failure on a working connection, because FLE loaded that same missing recipe file while it connected. Every later one said "Connected" without looking.
+	- Fix: Connecting no longer depends on the recipes, and fle://status checks the connection each time and gives the reason when there is none.
 
 ## 4x Engine Simulation Speed & Save Crash Resolution
 - 4x Simulation Speed (game.speed = 4): Added a script.on_nth_tick(1, ...) hook in scenarios/open_world/control.lua (and applied via RCON) running the headless server at 240 UPS (4x speed), cutting smelting, belt saturation, and research wait times by 75%.

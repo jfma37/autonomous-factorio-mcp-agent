@@ -579,8 +579,21 @@ async def _connect():
     return state.active_server
 
 
-# FLE reads the recipes from a file that is not in its package. The running game has them
-# too, with its mods and the real amounts and times.
+@_replace_resource
+async def status() -> str:
+    # FLE only looked at the connection the first time, and always reported it as fine later.
+    try:
+        instance = await _connect()
+    except Exception as error:
+        return f"Not connected to the Factorio server: {error}"
+    return f"Connected to the Factorio server at {instance.address}:{instance.tcp_port}"
+
+
+# FLE reads the recipes from a file that is not in its package. It also did that while it
+# connected, so the first fle://status said "Failed to connect" on a working connection.
+# The running game has the recipes too, with its mods and the real amounts and times.
+state.load_recipes_from_file = dict
+
 _READ_RECIPES = """
 local recipes = {}
 for name, recipe in pairs(prototypes.recipe) do

@@ -48,7 +48,7 @@ def free_port(kind):
 
 def compose(*args):
     subprocess.run(
-        ["docker", "compose", "-p", "fle-patches-test", *args],
+        ["docker", "compose", "-p", f"fle-patches-test-{rcon_port}", *args],
         cwd=copy, check=True, capture_output=True, text=True,
     )
 
@@ -120,8 +120,9 @@ class Checkpoints(unittest.IsolatedAsyncioTestCase):
                 lua(f'game.surfaces[1].create_entity{{name = "iron-chest", position = {{{x}, 0.5}}, force = "player"}}')
             self.assertEqual(lua(chests), columns)
             self.assertIn("Saved", await mcp.call("commit", tag_name="far"))
-            self.assertIn("5 buildings are back", await mcp.call("restore", ref="far"))
+            report = await mcp.call("restore", ref="far")
             self.assertEqual(lua(chests), columns)
+            self.assertIn("5 buildings are back", report)
 
         # A restarted server has not generated the land under the farthest chest yet.
         await asyncio.to_thread(compose, "restart", "-t", "1")
@@ -129,8 +130,9 @@ class Checkpoints(unittest.IsolatedAsyncioTestCase):
         async with mcp_server() as mcp:
             await mcp.read("fle://status")
             self.assertEqual(lua(chests) or "", "")
-            self.assertIn("5 buildings are back", await mcp.call("restore", ref="far"))
+            report = await mcp.call("restore", ref="far")
             self.assertEqual(lua(chests), columns)
+            self.assertIn("5 buildings are back", report)
 
 
 class Execute(unittest.IsolatedAsyncioTestCase):
@@ -146,6 +148,15 @@ class Execute(unittest.IsolatedAsyncioTestCase):
 
 
 class Resources(unittest.IsolatedAsyncioTestCase):
+    async def test_status_tells_whether_the_connection_works(self):
+        async with mcp_server() as mcp:
+            for attempt in ("first", "second"):
+                with self.subTest(attempt):
+                    self.assertTrue((await mcp.read("fle://status")).startswith("Connected"))
+            await asyncio.to_thread(compose, "stop", "-t", "1")
+            self.assertTrue((await mcp.read("fle://status")).startswith("Not connected"))
+        await asyncio.to_thread(compose, "up", "-d", "--wait")
+
     async def test_recipes_come_from_the_game(self):
         async with mcp_server() as mcp:
             names = json.loads(await mcp.read("fle://prototypes"))
