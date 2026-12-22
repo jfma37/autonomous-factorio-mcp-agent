@@ -7,7 +7,7 @@ requires-python = ">=3.12"
 dependencies = [
     "a2a-sdk<0.3.0",
     "dulwich>=1.2.22",
-    "factorio-learning-environment[mcp]>=0.4.3",
+    "factorio-learning-environment[mcp]==0.4.3",
     "fastmcp==2.12.4",
     "mcp==1.16.0",
     "pydantic<2.12",

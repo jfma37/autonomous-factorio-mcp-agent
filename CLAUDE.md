@@ -70,7 +70,7 @@ You are an expert Factorio automation engineer on Nauvis interacting via the **F
 ## 7. Lessons from the Rocket Launch Run (full story: `RETROSPECTIVE.md`)
 - **Trust RCON over stale FLE state:** FLE `get_entities` once showed the silo as "preparing, 98 parts" while RCON said `rocket_ready` with 100 parts. Confirm important states with a scoped RCON Lua query before acting.
 - **After ANY restore or `/mcp` reset, before building:** (1) re-apply far-reach force bonuses and `game.speed = 4`; (2) re-pair every underground belt and check the input end is the upstream end; (3) re-set all splitter filters/priorities (keep the list in `log.md`); (4) re-queue research (the queue empties and labs idle); (5) compare entity counts of far-away builds (oil fields, outposts, pole/pipe lines); (6) re-check toggled machines (crackers).
-- **Verify the world is non-empty before every `commit()`.** `view_history` tag names can sit one commit off: restore by the newest hash.
+- **Verify the world is non-empty before every `commit()`,** and check the entity count it reports (an empty world is 1 entity, our character). Tags made before `fle_patches.py` existed can sit one commit off in `view_history`: restore those by hash.
 - **Bulk builds:** plan in Python, dry-run with `can_place_entity`, then build with RCON `create_entity`. RCON commands cannot contain newlines (use `string.char(10)`); a bad Lua command returns an empty string silently.
 - **Fluids:** a connected pipe segment longer than ~300 tiles stalls; place a powered pump every <= 280 tiles.
 - **Belts:** never put two products on one lane when a downstream stage needs both (use side-loads and filter splitters); one lane of a yellow belt is only 7.5/s; a long inserter reaches 2 tiles.

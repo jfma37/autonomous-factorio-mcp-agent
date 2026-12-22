@@ -103,7 +103,7 @@ Claude Code CLI (Sonnet):
 > stdio (JSON-RPC)
 
 run_mcp.py (Stream-Isolated FastMCP Bridge)
-- Python 3.12 (.venv) | Patched tools.py (~2s execution latency)
+- Python 3.12 (.venv) | Stock FLE + fle_patches.py (~2s execution latency)
 - Exposes Live Game & Checkpoint Tools (execute, commit, restore, etc.)
 
 > TCP RCON (Port XXX)
@@ -122,11 +122,11 @@ Live Factorio 2.0.73 Spectator Client
 - Steps & Fixes:
 	1. Isolated Python 3.12 Environment: Initialized a dedicated uv virtual environment (`.venv` in the project folder) pinned to Python 3.12 (requires-python = ">=3.12").
 	2. Transitive Dependency Pinning: Resolved incompatibilities by pinning fastmcp==2.12.4, pydocket<0.17 (avoiding breaking PrivateKeyJWTClientAuthenticator changes in 0.32+), mcp==1.16.0, and dulwich.
-	3. Library Patching: Stripped deprecated dependencies=["dulwich", "numpy", "pillow"] kwargs from FastMCP(...) inside fle\env\protocols\_mcp\__init__.py so the MCP server registered cleanly.
+	3. Library Patching: Stripped deprecated dependencies=["dulwich", "numpy", "pillow"] kwargs from FastMCP(...) so the MCP server registered cleanly. This patch and the ones to FLE's MCP tools described below live in fle_patches.py, which run_mcp.py loads at startup, so `uv sync` on a fresh clone is enough and nothing inside `.venv` is edited by hand.
 
 ## Solving MCP stdio Protocol Pollution & Startup Timeouts
 - Challenge 1 (stdio JSON-RPC Handshake Corruption): During import, FLE printed legacy Gym deprecation banners and XXX: Loading action... RCON logs directly to stdout, breaking Claude Code's stdio JSON-RPC handshake.
-  	- Fix: Built a custom launcher (run_mcp.py) wrapping module imports in contextlib.redirect_stdout(devnull) before restoring sys.stdout and invoking mcp.run().
+  	- Fix: Built a custom launcher (run_mcp.py) that sends everything FLE prints to stderr for the whole session, so only JSON-RPC messages reach stdout. The first version only covered the imports, and a print during a later tool call could still swallow a reply.
 - Challenge 2 (Cold-Boot Startup Timeout): Loading FLE's Lua control scripts into the live Factorio server took ~43 seconds against Claude Code's default 30-second startup ceiling (CONNECT_TIMEOUT).
 	- Fix: Configured "MCP_TIMEOUT": "300000" (5 minutes) and "MCP_TOOL_TIMEOUT": "300000" in .claude/settings.json.
 - Challenge 3 (Server Reset on /mcp Restart): Discovered via state.py inspection that FLE's startup/shutdown lifecycle calls reset() on the live server whenever /mcp restarts.
@@ -141,15 +141,16 @@ Live Factorio 2.0.73 Spectator Client
 	- far-reach (Custom AI Tuning): Modified mods/far-reach/settings.lua (default_value = 5000 for build, reach, and resource-reach; 1000 for item-drop; 0 for item-pickup to prevent belt-vacuum inventory clogs) and deleted cached mods/mod-settings.dat so Factorio regenerated clean AI reach defaults.
 - Live Spectating: Configured config/server-whitelist.json on localhost XXX with an on_tick Lua camera-tracking script to follow Claude's character in real time.
 
-## Eliminating execute() Latency & RCON Desyncs (tools.py Overhaul)
+## Eliminating execute() Latency & RCON Desyncs (fle_patches.py)
 - Challenge 1 (120-Second Per-Call Bottleneck): As the factory grew into Phase 4+, every execute() call began taking >120 seconds because FLE serialized the full GameState, ran a pure-Python dulwich Git commit (vcs.commit(...)), wrote state dumps to /tmp/factorio_game_state.json, and sent 3 extra RCON round-trips (teleport, kill_all_units, rendering.clear()) after every call.
-	- Fix: Patched fle\env\protocols\_mcp\tools.py to bypass per-call GameState serialization ([fast-exec]) and strip all post-call RCON/JSON dumps, dropping execute() latency from 120+ seconds down to ~1–2 seconds.
+	- Fix: Replaced FLE's execute() tool in fle_patches.py to bypass per-call GameState serialization ([fast-exec]) and strip all post-call RCON/JSON dumps, dropping execute() latency from 120+ seconds down to ~1–2 seconds.
 - Challenge 2 (RCON Socket Poisoning on Timeout): Unscoped get_entities() calls (dumping 800+ entities) or get_entity() calls touching Labs exceeded the 60s timeout, leaving stale output on the TCP socket so subsequent execute() calls returned bare "player", while @mcp.tool() reconnect() was merely a no-op stub.
   	- Fix:
-		1. Wrapped ns.get_entities in tools.py to enforce a safe default radius=30 when omitted.
-		2. Wired @mcp.tool() reconnect() to call instance.reconnect() on the live FactorioInstance.
-		3. Added automatic RCON socket recovery inside execute() whenever a timeout or "player" desync response occurs.
-- Challenge 3 (Slow A Pathfinding & Underground Belt Quirks):* Injected place_line(), place_poles(), and place_underground_pair() directly into the FLE execution namespace in tools.py to place straight belt/pipe runs, evenly spaced power grids, and paired underground exits in single fast loops.
+		1. Wrapped ns.get_entities to enforce a safe default radius=30 when omitted.
+		2. Made @mcp.tool() reconnect() open a new RCON connection. FLE's own instance.reconnect() does nothing while the old socket is still open, which is the state a timeout leaves behind.
+		3. execute() now stops code that runs longer than 60 seconds and opens a new RCON connection before it answers. Otherwise the old code keeps building in the background and its replies end up in later calls.
+		4. commit() and restore() refuse to run without a working connection. FLE's versions report success and save or load an empty world.
+- Challenge 3 (Slow A Pathfinding & Underground Belt Quirks):* Injected place_line(), place_poles(), and place_underground_pair() directly into the FLE execution namespace to place straight belt/pipe runs, evenly spaced power grids, and paired underground exits in single fast loops.
 
 ## 4x Engine Simulation Speed & Save Crash Resolution
 - 4x Simulation Speed (game.speed = 4): Added a script.on_nth_tick(1, ...) hook in scenarios/open_world/control.lua (and applied via RCON) running the headless server at 240 UPS (4x speed), cutting smelting, belt saturation, and research wait times by 75%.

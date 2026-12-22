@@ -1,0 +1,370 @@
+"""Runtime patches for factorio-learning-environment (FLE) 0.4.3.
+
+run_mcp.py starts the MCP server from this module instead of from FLE directly, so
+`uv sync` on a fresh clone is enough to get the tools CLAUDE.md describes and nothing
+inside .venv has to be edited by hand. The patches rely on FLE internals, which is why
+pyproject.toml pins the exact version: go through this file again before raising it.
+"""
+
+import base64
+import contextlib
+import ctypes
+import json
+import select
+import socket
+import threading
+import time
+import zlib
+
+import fastmcp
+
+from fle.commons.models.game_state import GameState
+from fle.env.tools.controller import Controller
+
+EXECUTE_TIMEOUT = 60  # seconds one execute() call may run
+STOP_TIMEOUT = 10  # seconds to wait for timed-out code to stop
+CONNECT_TIMEOUT = 30  # seconds to wait for the server to accept a new connection
+DEFAULT_RADIUS = 30  # tiles get_entities() scans when no radius is given
+
+
+# --- Splitters: get_entities() never returned next to one that carried items -----------
+
+
+class _LaneInventories(list):
+    """The item counts of a splitter, one entry per lane.
+
+    get_entities() runs `inventory += lane` while it loops over that same list, which
+    never ends once a lane holds items. Ignoring += ends the loop and keeps the lanes.
+    """
+
+    def __iadd__(self, lane):
+        return self
+
+
+_clean_response = Controller.clean_response
+
+
+def _clean_response_with_lanes(self, response):
+    cleaned = _clean_response(self, response)
+    if isinstance(cleaned.get("inventory"), list):
+        cleaned["inventory"] = _LaneInventories(
+            lane if isinstance(lane, dict) else {} for lane in cleaned["inventory"]
+        )
+    return cleaned
+
+
+Controller.clean_response = _clean_response_with_lanes
+
+
+# --- FastMCP: FLE still passes `dependencies`, which is deprecated since 2.11.4 --------
+
+_FastMCP = fastmcp.FastMCP
+fastmcp.FastMCP = lambda *args, dependencies=None, **kwargs: _FastMCP(*args, **kwargs)
+try:
+    # Importing FLE's server also connects to the running Factorio container.
+    from fle.env.protocols._mcp import mcp
+finally:
+    fastmcp.FastMCP = _FastMCP
+
+from fle.env.protocols._mcp import prompts, resources, tools, unix_tools, version_control  # noqa: E402, F401
+from fle.env.protocols._mcp.init import initialize_session, state  # noqa: E402
+
+
+def _replace_tool(function):
+    """Register `function` instead of the FLE tool that has the same name."""
+    mcp.remove_tool(function.__name__)
+    return mcp.tool(function)
+
+
+# --- Batch helpers and a safe default radius inside execute() --------------------------
+
+
+def _install_helpers(ns):
+    """Add the helpers from CLAUDE.md to the namespace the agent's code runs in."""
+    if getattr(ns, "_fast_helpers_installed", False):
+        return
+
+    scan = ns.get_entities
+
+    def get_entities(entities=set(), position=None, radius=DEFAULT_RADIUS):
+        # FLE's own default is 1000 tiles, enough to time out on a grown factory.
+        return scan(entities, position, radius)
+
+    def place_line(proto, x1, y1, x2, y2, direction=None):
+        """Place one entity per tile from (x1, y1) to (x2, y2)."""
+        if x1 != x2 and y1 != y2:
+            raise ValueError("place_line requires x1 == x2 or y1 == y2")
+        dx, dy = (x2 > x1) - (x2 < x1), (y2 > y1) - (y2 < y1)
+        if direction is None:
+            if x1 == x2:
+                direction = ns.Direction.UP if dy < 0 else ns.Direction.DOWN
+            else:
+                direction = ns.Direction.LEFT if dx < 0 else ns.Direction.RIGHT
+        return [
+            ns.place_entity(
+                proto,
+                position=ns.Position(x=x1 + i * dx, y=y1 + i * dy),
+                direction=direction,
+            )
+            for i in range(int(abs(x2 - x1) + abs(y2 - y1)) + 1)
+        ]
+
+    def place_poles(x1, y1, x2, y2, step=7, proto=ns.Prototype.SmallElectricPole):
+        """Place a pole every `step` tiles from (x1, y1) to (x2, y2), and one at the end."""
+        if x1 != x2 and y1 != y2:
+            raise ValueError("place_poles requires x1 == x2 or y1 == y2")
+        dx, dy = (x2 > x1) - (x2 < x1), (y2 > y1) - (y2 < y1)
+        length = abs(x2 - x1) + abs(y2 - y1)
+        offsets = [i * step for i in range(int(length // step) + 1)]
+        if offsets[-1] != length:
+            offsets.append(length)
+        return [
+            ns.place_entity(proto, position=ns.Position(x=x1 + i * dx, y=y1 + i * dy))
+            for i in offsets
+        ]
+
+    def place_underground_pair(
+        pos_in, pos_out, direction, proto=ns.Prototype.UndergroundBelt
+    ):
+        """Place an underground entrance and its exit, both flowing in `direction`."""
+        opposite = {
+            ns.Direction.UP: ns.Direction.DOWN,
+            ns.Direction.DOWN: ns.Direction.UP,
+            ns.Direction.LEFT: ns.Direction.RIGHT,
+            ns.Direction.RIGHT: ns.Direction.LEFT,
+        }[direction]
+        entrance = ns.place_entity(proto, position=pos_in, direction=direction)
+        # FLE only places entrances. Rotating one that faces backwards makes the exit.
+        backwards = ns.place_entity(proto, position=pos_out, direction=opposite)
+        return entrance, ns.rotate_entity(backwards, direction)
+
+    ns.get_entities = get_entities
+    ns.place_line = place_line
+    ns.place_poles = place_poles
+    ns.place_underground_pair = place_underground_pair
+    ns._fast_helpers_installed = True
+
+
+# --- RCON connection and running code --------------------------------------------------
+
+
+class _Stopped(BaseException):
+    """Ends a timed-out execute() thread. Not an Exception, so agent code can't catch it."""
+
+
+def _connection_ok(instance):
+    """Check the RCON socket without a round trip.
+
+    Between calls there is nothing to read from it. Something to read means the server
+    closed the connection, or a late reply would be mistaken for the next answer.
+    """
+    if not instance.is_rcon_connected():
+        return False
+    readable, _, _ = select.select([instance.rcon_client.rcon_socket], [], [], 0)
+    return not readable
+
+
+def _open_connection(instance):
+    """Replace the RCON connection, whatever state the old one is in.
+
+    FLE's instance.reconnect() does nothing while the old socket is still open, and
+    that is the state a timed-out call leaves behind.
+    """
+    client = instance.rcon_client
+    client.timeout = CONNECT_TIMEOUT
+    try:
+        client.connect()  # closes the old socket first
+    finally:
+        client.timeout = None
+    client.rcon_socket.settimeout(None)  # commit() and restore() can take minutes
+
+    if client.send_command("/sc rcon.print(storage.actions ~= nil)") != "true":
+        client.close()  # or the next call would find a connection that looks fine
+        raise RuntimeError(
+            "the Factorio server was restarted, so FLE's scripts and the current world are "
+            "gone. Ask the user to restart the MCP server with /mcp, then restore() the "
+            "latest checkpoint."
+        )
+
+
+def _ensure_connection(instance):
+    """Reconnect if needed. Raises when there is no usable connection to be had."""
+    if not _connection_ok(instance):
+        _open_connection(instance)
+
+
+def _stop(worker, instance):
+    """Stop timed-out code. Otherwise it keeps building and answering behind the agent's back."""
+    deadline = time.monotonic() + STOP_TIMEOUT
+    while worker.is_alive() and time.monotonic() < deadline:
+        ctypes.pythonapi.PyThreadState_SetAsyncExc(
+            ctypes.c_ulong(worker.ident), ctypes.py_object(_Stopped)
+        )
+        # The exception only arrives once Python code runs again, so also end any wait for a
+        # reply. shutdown() does that on Linux and close() on Windows.
+        with contextlib.suppress(OSError, AttributeError):
+            instance.rcon_client.rcon_socket.shutdown(socket.SHUT_RDWR)
+        with contextlib.suppress(OSError, AttributeError):
+            instance.rcon_client.close()
+        worker.join(0.5)
+
+
+def _run(instance, code):
+    """Run code in FLE's sandbox and return (output, timed out)."""
+    outcome = []
+
+    def target():
+        try:
+            outcome.append(instance.namespace.eval_with_timeout(code)[2])
+        except Exception as error:  # e.g. a syntax error in the code
+            outcome.append(f"{type(error).__name__}: {error}")
+        except _Stopped:
+            pass
+
+    worker = threading.Thread(target=target, daemon=True)
+    worker.start()
+    worker.join(EXECUTE_TIMEOUT)
+    timed_out = worker.is_alive()
+    if timed_out:
+        _stop(worker, instance)
+    return outcome[0] if outcome else instance._extract_partial_output(), timed_out
+
+
+# --- MCP tools -------------------------------------------------------------------------
+
+
+@_replace_tool
+async def execute(code: str) -> str:
+    """
+    Run Python code in the Factorio environment. This does not save a checkpoint, use commit() for that.
+
+    All API methods and types (e.g. Direction, Prototype) are already in the namespace, so there is no need to import them.
+
+    If you are confused about what methods are available, use `ls` followed by `man` to read the manual about a method.
+
+    Args:
+        code: Python code to execute
+    """
+    # FLE saves the whole world, commits it and dumps it to /tmp after every call. On a
+    # grown factory that took over two minutes per call, so this only runs the code.
+    if not state.active_server:
+        await initialize_session(None)
+    if not state.get_vcs():
+        return "VCS not initialized. Please connect to a server first."
+
+    instance = state.active_server
+    _install_helpers(instance.namespace)
+    try:
+        _ensure_connection(instance)
+    except Exception as error:
+        return f"[not run] - no RCON connection: {error}"
+
+    output, timed_out = _run(instance, code)
+    if not timed_out and _connection_ok(instance):
+        return f"[fast-exec] - stdio:\n{output}"
+
+    problem = (
+        f"the code was stopped after {EXECUTE_TIMEOUT}s"
+        if timed_out
+        else "the RCON connection broke during this call"
+    )
+    try:
+        _open_connection(instance)
+        recovery = "RCON is connected again"
+    except Exception as error:
+        recovery = f"RCON did not reconnect: {error}"
+    return (
+        f"[interrupted] - {problem}. {recovery}. Part of the code may have run, so check "
+        f"what was already placed before retrying. stdio:\n{output}"
+    )
+
+
+@_replace_tool
+async def reconnect() -> str:
+    """
+    Open a new RCON connection to the Factorio server without resetting the world
+    """
+    if not state.active_server:
+        return await initialize_session(None)
+    try:
+        _open_connection(state.active_server)
+    except Exception as error:
+        return f"Reconnect failed: {error}"
+    return "Opened a new RCON connection. The world was not reset."
+
+
+@_replace_tool
+async def commit(tag_name: str, message: str = None) -> str:
+    """
+    Save the current game state as a checkpoint that restore() can return to
+
+    Args:
+        tag_name: Name to give this checkpoint
+        message: Optional message to describe this checkpoint
+    """
+    vcs = state.get_vcs()
+    if not vcs:
+        return "No active Factorio server connection. Use reconnect() first."
+    instance = state.active_server
+    try:
+        _ensure_connection(instance)
+    except Exception as error:
+        return f"Not saved, there is no RCON connection: {error}"
+
+    # When reading the world fails, FLE returns nothing or an error text and carries on.
+    # Saving that would replace the newest checkpoint with an empty world.
+    world = GameState.from_instance(instance)
+    entities = json.loads(zlib.decompress(base64.b64decode(world.entities)))
+    if isinstance(entities, str) or not _connection_ok(instance):
+        reason = entities if isinstance(entities, str) else "the RCON connection broke"
+        return f"Not saved, reading the world failed: {reason}. Try again."
+
+    # FLE's version tags the last commit first and never moves a tag that is already on
+    # disk. Without a commit per execute() that made tags point one checkpoint too early.
+    commit_id = vcs.commit(world, message or tag_name)
+    vcs.repo.refs.set_if_equals(f"refs/tags/{tag_name}".encode(), None, commit_id.encode())
+    vcs.tag_commit(tag_name, commit_id)
+    return (
+        f"Saved current state as '{tag_name}' "
+        f"(commit {commit_id[:8]}, {len(entities)} entities)"
+    )
+
+
+_fle_restore = version_control.restore.fn
+
+
+@_replace_tool
+async def restore(ref: str) -> str:
+    """
+    Restore to a previous tagged state or commit ID
+
+    Args:
+        ref: Tag name or commit ID (can be abbreviated)
+    """
+    if not state.active_server:
+        await initialize_session(None)
+    # Without a connection FLE restores nothing and still reports success.
+    instance = state.active_server
+    try:
+        _ensure_connection(instance)
+    except Exception as error:
+        return f"Not restored, there is no RCON connection: {error}"
+    result = await _fle_restore(ref)
+    if not _connection_ok(instance):
+        return "Not restored completely, the RCON connection broke. Try again."
+    return result
+
+
+@_replace_tool
+async def undo() -> str:
+    """Disabled, because execute() does not save a checkpoint per call. Use restore() instead."""
+    return (
+        "undo() is disabled: there is no checkpoint per execute() call, so it would drop "
+        "everything since an older commit(). Use view_history() and restore(<hash>)."
+    )
+
+
+@_replace_tool
+async def render(center_x: float = 0, center_y: float = 0) -> str:
+    """Disabled, because headless rendering locks up the single-threaded MCP server."""
+    return "render() is disabled on headless Docker. Inspect via get_entities(radius<=30) or RCON."
