@@ -37,8 +37,8 @@ This did not work from the first prompt, and the improvement went both ways.
 | Problem | Fix |
 |---|---|
 | `/mcp` restarts, container restarts and tool timeouts wiped the world several times | `restore(<hash>)` plus a repair routine (reach bonuses, game speed, belts, oil field) |
-| Underground belts came back unpaired or reversed after every restore | Re-pair over RCON and check direction, not just pairing |
-| Splitters hung the MCP server; splitter filters were lost on restore | Place them over RCON; keep the list of filters/priorities and re-apply it |
+| Underground belts came back unpaired or reversed after every restore | Re-pair over RCON and check direction, not just pairing. Checkpoints now keep which end is the exit |
+| Splitters hung the MCP server; splitter filters were lost on restore | Place them over RCON; keep the list of filters/priorities and re-apply it. Checkpoints now keep both |
 | Autosave / `game.server_save` crashed the server (FLE keeps functions in `storage`) | Autosave off, use FLE `commit`/`restore` |
 | Pipelines over ~300 tiles stopped flowing | A powered pump at most every 280 tiles |
 | Far-away builds (oil field B) silently vanished after a restore | Compare entity counts of remote builds after every restore. The cause was FLE's limit of 500 tiles around the spawn, so `fle_patches.py` now saves the whole map |
@@ -193,8 +193,8 @@ Live Factorio 2.0.73 Spectator Client
 		3. execute() now stops code that runs longer than 60 seconds and opens a new RCON connection before it answers. Otherwise the old code keeps building in the background and its replies end up in later calls.
 		4. commit() and restore() refuse to run without a working connection. FLE's versions report success and save or load an empty world.
 - Challenge 3 (Slow A Pathfinding & Underground Belt Quirks):* Injected place_line(), place_poles(), and place_underground_pair() directly into the FLE execution namespace to place straight belt/pipe runs, evenly spaced power grids, and paired underground exits in single fast loops.
-- Challenge 4 (Incomplete and Slow Checkpoints): FLE's commit() and restore() only covered 500 tiles around the spawn, which is why oil field B vanished after every restore, and one entity that the game can't create (such as a ghost) stopped a restore halfway. A commit of the finished factory also took over 10 minutes, because FLE's RCON client needs time that grows with the square of an answer's length.
-	- Fix: commit() saves every building on the map in a compressed transfer (about 3 seconds for the finished factory). restore() first generates the land under far-away buildings, then reports how many came back and lists the ones that didn't.
+- Challenge 4 (Incomplete and Slow Checkpoints): FLE's commit() and restore() only covered 500 tiles around the spawn, which is why oil field B vanished after every restore, and one entity that the game can't create (such as a ghost) stopped a restore halfway. Underground exits, filters, splitter priorities, modules, fluids, chest limits and the contents of assembling machines, logistic chests and roboports were lost as well. A commit of the finished factory also took over 10 minutes, because FLE's RCON client needs time that grows with the square of an answer's length.
+	- Fix: commit() saves every building on the map, with its settings, in a compressed transfer (about 3 seconds for the finished factory). restore() first generates the land under far-away buildings, then reports how many came back and lists the ones that didn't.
 - Challenge 5 (Silent Typos): FLE skipped a call to a function that doesn't exist when it stood on its own line, so a script with `place_entitty(...)` could still print "3 furnaces placed".
 	- Fix: execute() stops at that line with a NameError and suggests similar names.
 - Challenge 6 (Missing Recipe File): fle://recipe/{name} and fle://prototypes always failed, because FLE 0.4.3 looks for a recipes.jsonl that is not in its package.

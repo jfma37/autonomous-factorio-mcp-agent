@@ -86,7 +86,7 @@ def lua(script):
     """Run Lua in the game over a connection of our own."""
     password = (copy / "config" / "rconpw").read_text()
     with contextlib.closing(RCONClient("127.0.0.1", rcon_port, password)) as client:
-        return client.send_command(f"/sc {script}")
+        return client.send_command("/sc " + " ".join(script.split()))
 
 
 @contextlib.asynccontextmanager
@@ -133,6 +133,43 @@ class Checkpoints(unittest.IsolatedAsyncioTestCase):
             report = await mcp.call("restore", ref="far")
             self.assertEqual(lua(chests), columns)
             self.assertIn("5 buildings are back", report)
+
+    async def test_settings_come_back(self):
+        build = """
+            local surface, force = game.surfaces[1], "player"
+            for x, kind in pairs({[0.5] = "input", [4.5] = "output"}) do
+                surface.create_entity{name = "underground-belt", position = {x, 0.5}, direction = 4, type = kind, force = force}
+            end
+            local splitter = surface.create_entity{name = "splitter", position = {8.5, 1}, direction = 4, force = force}
+            splitter.splitter_filter, splitter.splitter_output_priority = {name = "coal"}, "left"
+            local inserter = surface.create_entity{name = "inserter", position = {10.5, 0.5}, force = force}
+            inserter.use_filters = true
+            inserter.set_filter(1, {name = "stone"})
+            surface.create_entity{name = "lab", position = {14.5, 0.5}, force = force}.get_module_inventory().insert{name = "speed-module", count = 2}
+            surface.create_entity{name = "storage-tank", position = {18.5, 0.5}, force = force}.insert_fluid{name = "water", amount = 900}
+            surface.create_entity{name = "iron-chest", position = {22.5, 0.5}, force = force}.get_inventory(1).set_bar(3)
+            surface.create_entity{name = "storage-chest", position = {24.5, 0.5}, force = force}.insert{name = "coal", count = 60}
+        """
+        read = """
+            local function find(name) return game.surfaces[1].find_entities_filtered{name = name}[1] end
+            local exit = game.surfaces[1].find_entity("underground-belt", {4.5, 0.5})
+            local splitter = find("splitter")
+            rcon.print(serpent.line{
+                exit.belt_to_ground_type, exit.neighbours.position.x,
+                splitter.splitter_filter.name, splitter.splitter_output_priority,
+                find("inserter").get_filter(1).name, find("lab").get_module_inventory().get_item_count("speed-module"),
+                find("storage-tank").get_fluid_count("water"), find("iron-chest").get_inventory(1).get_bar(),
+                find("storage-chest").get_item_count("coal")
+            })
+        """
+        settings = '{"output", 0.5, "coal", "left", "stone", 2, 900, 3, 60}'
+        async with mcp_server() as mcp:
+            await mcp.read("fle://status")
+            lua(build)
+            self.assertEqual(lua(read), settings)
+            await mcp.call("commit", tag_name="settings")
+            await mcp.call("restore", ref="settings")
+            self.assertEqual(lua(read), settings)
 
 
 class Execute(unittest.IsolatedAsyncioTestCase):

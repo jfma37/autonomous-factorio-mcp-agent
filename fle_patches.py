@@ -89,15 +89,46 @@ def _lua(instance, script):
 
 # FLE's own function still collects the entities, this tells it how far to look. Searching
 # the whole map is no option: that takes minutes, even when there is nothing on it.
+# FLE leaves out how a building is set up, so that is added to what it returns.
 _READ_WORLD = """
 local character = storage.agent_characters[1]
-local distance = 500
+local distance, entities = 500, {}
 for _, filter in pairs({{force = character.force}, {name = "item-on-ground"}}) do
     for _, entity in pairs(character.surface.find_entities_filtered(filter)) do
         distance = math.max(distance, math.abs(entity.position.x), math.abs(entity.position.y))
+        if entity.unit_number then entities[entity.unit_number] = entity end
     end
 end
 saved_world = storage.actions.save_entity_state(1, distance + 1, false, false, true)
+local properties = {
+    ["assembling-machine"] = {"mirroring"},
+    ["inserter"] = {"use_filters", "inserter_filter_mode", "inserter_stack_size_override"},
+    ["rocket-silo"] = {"rocket_parts"},
+    ["splitter"] = {"splitter_filter", "splitter_input_priority", "splitter_output_priority"}
+}
+local function read_setup(entity)
+    local setup = {properties = {}, filters = {}, items = {}}
+    for _, name in pairs(properties[entity.type] or {}) do setup.properties[name] = entity[name] end
+    if entity.type == "inserter" then
+        for i = 1, entity.filter_slot_count do setup.filters[tostring(i)] = entity.get_filter(i) end
+    end
+    for i = 1, entity.get_max_inventory_index() do
+        local inventory = entity.get_inventory(i)
+        if inventory then
+            setup.items[tostring(i)] = inventory.get_contents()
+            if i == 1 and inventory.supports_bar() then setup.limit = inventory.get_bar() end
+        end
+    end
+    setup.exit = entity.type == "underground-belt" and entity.belt_to_ground_type == "output"
+    return setup
+end
+for _, state in pairs(saved_world) do
+    local entity = entities[state.entity_number]
+    if entity and entity.prototype.items_to_place_this then
+        local ok, setup = pcall(read_setup, entity)
+        state.setup = ok and setup or nil
+    end
+end
 return #saved_world
 """
 
@@ -112,7 +143,7 @@ local surface, force = storage.agent_characters[1].surface, storage.agent_charac
 for _, entity in pairs(surface.find_entities_filtered({force = force})) do
     if entity.valid and entity.type ~= "character" then entity.destroy() end
 end
-local known, buildings, missing = {}, {}, {}
+local known, buildings, incomplete = {}, {}, {}
 for _, state in pairs(helpers.json_to_table(helpers.decode_string("%s"))) do
     local prototype = prototypes.entity[state.name]
     local building = prototype and prototype.items_to_place_this
@@ -125,12 +156,38 @@ for _, state in pairs(helpers.json_to_table(helpers.decode_string("%s"))) do
 end
 surface.force_generate_chunk_requests()
 local complete, problem = pcall(storage.actions.load_entity_state, 1, helpers.table_to_json(known))
+local function set_up(entity, state)
+    local setup = state.setup or {}
+    if setup.exit then
+        entity.destroy()
+        entity = surface.create_entity({
+            name = state.name, position = state.position, direction = state.direction,
+            type = "output", force = force
+        })
+    end
+    for name, value in pairs(setup.properties or {}) do entity[name] = value end
+    for i, filter in pairs(setup.filters or {}) do entity.set_filter(tonumber(i), filter) end
+    for i, items in pairs(setup.items or {}) do
+        local inventory = entity.get_inventory(tonumber(i))
+        for _, item in pairs(items) do
+            local present = inventory.get_item_count({name = item.name, quality = item.quality})
+            item.count = item.count - present
+            if item.count > 0 then inventory.insert(item) end
+        end
+    end
+    if setup.limit then entity.get_inventory(1).set_bar(setup.limit) end
+    for _, fluid in pairs(state.fluid_box or {}) do entity.insert_fluid(fluid) end
+end
 for _, state in pairs(buildings) do
-    if not prototypes.entity[state.name] or not surface.find_entity(state.name, state.position) then
-        table.insert(missing, state.name .. " at (" .. state.position.x .. ", " .. state.position.y .. ")")
+    local entity = prototypes.entity[state.name] and surface.find_entity(state.name, state.position)
+    local ok, reason = false, "is missing"
+    if entity then ok, reason = pcall(set_up, entity, state) end
+    if not ok then
+        local place = " at (" .. state.position.x .. ", " .. state.position.y .. ") "
+        table.insert(incomplete, state.name .. place .. reason)
     end
 end
-return {buildings = #buildings, missing = missing, problem = not complete and problem or nil}
+return {buildings = #buildings, incomplete = incomplete, problem = not complete and problem or nil}
 """
 
 
@@ -169,23 +226,23 @@ def _load_world(instance, world, **_options):
     except Exception as error:  # FLE would drop it and report success
         instance.restore_report = f"WARNING: its buildings did not come back: {error}"
         return
-    missing = result["missing"]
+    incomplete = result["incomplete"]
     report = f"{result['buildings']} buildings are back."
-    if missing:
-        listed = ", ".join(missing[:10])
-        if len(missing) > 10:
-            listed += f" and {len(missing) - 10} more"
+    if incomplete:
+        listed = ", ".join(incomplete[:10])
+        if len(incomplete) > 10:
+            listed += f" and {len(incomplete) - 10} more"
         report = (
-            f"WARNING: {len(missing)} of {result['buildings']} buildings did not come back: "
-            f"{listed}."
+            f"WARNING: {len(incomplete)} of {result['buildings']} buildings did not come back "
+            f"completely: {listed}."
         )
     if "problem" in result:
         report += f" The game stopped with: {result['problem']}."
     entities = json.loads(zlib.decompress(base64.b64decode(world)))
     if not any(entity.get("whole_map") for entity in entities):
         report += (
-            " WARNING: this older checkpoint only covers 500 tiles around the spawn. Anything "
-            "that was built farther away is not in it."
+            " WARNING: this older checkpoint only covers 500 tiles around the spawn, and it "
+            "has no underground exits, filters, splitter priorities, modules or chest limits."
         )
     instance.restore_report = report
 
