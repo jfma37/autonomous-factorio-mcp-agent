@@ -9,6 +9,7 @@ checkpoints are not touched, even while they are running.
 
 import asyncio
 import contextlib
+import json
 import shutil
 import socket
 import subprocess
@@ -142,6 +143,18 @@ class Execute(unittest.IsolatedAsyncioTestCase):
                     output = await mcp.call("execute", code=code)
                     self.assertIn("NameError: name 'place_entitty' is not defined", output)
                     self.assertNotIn("furnaces placed", output)
+
+
+class Resources(unittest.IsolatedAsyncioTestCase):
+    async def test_recipes_come_from_the_game(self):
+        async with mcp_server() as mcp:
+            names = json.loads(await mcp.read("fle://prototypes"))
+            self.assertIn("rocket-silo", names)
+            cable = json.loads(await mcp.read("fle://recipe/copper-cable"))
+            self.assertEqual(cable["ingredients"][0]["name"], "copper-plate")
+            self.assertEqual(cable["results"][0]["amount"], 2)
+            self.assertEqual(cable["energy_required"], 0.5)
+            self.assertIn("iron-gear-wheel", await mcp.read("fle://recipe/iron-gear"))
 
 
 if __name__ == "__main__":

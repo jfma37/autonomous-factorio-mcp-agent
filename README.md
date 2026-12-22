@@ -197,6 +197,8 @@ Live Factorio 2.0.73 Spectator Client
 	- Fix: commit() saves every building on the map in a compressed transfer (about 3 seconds for the finished factory). restore() first generates the land under far-away buildings, then reports how many came back and lists the ones that didn't.
 - Challenge 5 (Silent Typos): FLE skipped a call to a function that doesn't exist when it stood on its own line, so a script with `place_entitty(...)` could still print "3 furnaces placed".
 	- Fix: execute() stops at that line with a NameError and suggests similar names.
+- Challenge 6 (Missing Recipe File): fle://recipe/{name} and fle://prototypes always failed, because FLE 0.4.3 looks for a recipes.jsonl that is not in its package.
+	- Fix: Both read the recipes from the running game, so they also match its mods.
 
 ## 4x Engine Simulation Speed & Save Crash Resolution
 - 4x Simulation Speed (game.speed = 4): Added a script.on_nth_tick(1, ...) hook in scenarios/open_world/control.lua (and applied via RCON) running the headless server at 240 UPS (4x speed), cutting smelting, belt saturation, and research wait times by 75%.

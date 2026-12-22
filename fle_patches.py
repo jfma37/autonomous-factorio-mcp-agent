@@ -10,6 +10,7 @@ import ast
 import base64
 import contextlib
 import ctypes
+import difflib
 import functools
 import json
 import re
@@ -262,6 +263,12 @@ def _replace_tool(function):
     """Register `function` instead of the FLE tool that has the same name."""
     mcp.remove_tool(function.__name__)
     return mcp.tool(function)
+
+
+def _replace_resource(function):
+    """Let the FLE resource that has the same name run `function`."""
+    getattr(resources, function.__name__).fn = function
+    return function
 
 
 # --- Batch helpers and a safe default radius inside execute() --------------------------
@@ -557,3 +564,47 @@ async def undo() -> str:
 async def render(center_x: float = 0, center_y: float = 0) -> str:
     """Disabled, because headless rendering locks up the single-threaded MCP server."""
     return "render() is disabled on headless Docker. Inspect via get_entities(radius<=30) or RCON."
+
+
+# --- MCP resources ---------------------------------------------------------------------
+
+
+async def _connect():
+    """Connect if needed. Raises when there is no usable connection to be had."""
+    if not state.active_server:
+        result = await initialize_session(None)
+        if not state.active_server:
+            raise RuntimeError(result)
+    _ensure_connection(state.active_server)
+    return state.active_server
+
+
+# FLE reads the recipes from a file that is not in its package. The running game has them
+# too, with its mods and the real amounts and times.
+_READ_RECIPES = """
+local recipes = {}
+for name, recipe in pairs(prototypes.recipe) do
+    if #recipe.ingredients > 0 and not recipe.hidden then
+        recipes[name] = {
+            name = name, ingredients = recipe.ingredients, results = recipe.products,
+            energy_required = recipe.energy
+        }
+    end
+end
+return recipes
+"""
+
+
+@_replace_resource
+async def prototypes() -> list[str]:
+    return sorted(_lua(await _connect(), _READ_RECIPES))
+
+
+@_replace_resource
+async def recipe(prototype: str) -> str:
+    recipes = _lua(await _connect(), _READ_RECIPES)
+    if prototype not in recipes:
+        similar = difflib.get_close_matches(prototype, recipes)
+        hint = f" Similar names: {', '.join(similar)}." if similar else ""
+        return f"There is no recipe '{prototype}'.{hint} fle://prototypes lists all of them."
+    return json.dumps(recipes[prototype], indent=2)
