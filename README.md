@@ -162,7 +162,7 @@ Live Factorio 2.0.73 Spectator Client
 - Challenge 1 (stdio JSON-RPC Handshake Corruption): During import, FLE printed legacy Gym deprecation banners and 27000: Loading action... RCON logs directly to stdout, breaking Claude Code's stdio JSON-RPC handshake.
   	- Fix: Built a custom launcher (run_mcp.py) that sends everything FLE prints to stderr for the whole session, so only JSON-RPC messages reach stdout. The first version only covered the imports, and a print during a later tool call could still swallow a reply.
 - Challenge 2 (Cold-Boot Startup Timeout): Loading FLE's Lua control scripts into the live Factorio server took ~43 seconds against Claude Code's default 30-second startup ceiling (CONNECT_TIMEOUT).
-	- Fix: Configured "MCP_TIMEOUT": "300000" (5 minutes) and "MCP_TOOL_TIMEOUT": "300000" in .claude/settings.json.
+	- Fix: Configured "MCP_TIMEOUT": "1800000" (30 minutes) and "MCP_TOOL_TIMEOUT": "1800000" in .claude/settings.json.
 - Challenge 3 (Server Reset on /mcp Restart): Discovered via state.py inspection that FLE's startup/shutdown lifecycle calls reset() on the live server whenever /mcp restarts.
 	- Fix: Established a mandatory /mcp reconnect + restore(<commit_hash>) (or coordinate-blueprint rebuild) recovery protocol after any MCP session restart.
   
