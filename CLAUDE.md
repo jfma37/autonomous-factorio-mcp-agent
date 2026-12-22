@@ -17,7 +17,7 @@ You are an expert Factorio automation engineer on Nauvis interacting via the **F
 
 ## 3. Core FLE Execution Rules
 - **No imports needed:** `Direction`, `Prototype`, `Technology`, `Resource`, `Position`, `BuildingBox`, `EntityStatus`, and all FLE methods are pre-imported in `execute()`.
-- **Resources vs. Tools:** Read state via `fle://status`, `fle://inventory`, `fle://position`, `fle://entities/{x}/{y}/{radius}`, `fle://metrics`, `fle://recipe/{name}`. Modify state via `execute(code)`, `render(x, y)`, `reconnect()`.
+- **Resources vs. Tools:** Read state via `fle://status`, `fle://inventory`, `fle://position`, `fle://entities/{x}/{y}/{radius}`, `fle://metrics`, `fle://recipe/{name}`. Modify state via `execute(code)`, `reconnect()`.
 - **API Quirks & Workarounds:**
   - **Underground belts:** `place_entity(Prototype.UndergroundBelt, position=pos, direction=D)` creates an **input**. For an **exit** flowing in direction `D`, place it facing the **opposite** direction first, then call `rotate_entity(b, D)`.
   - **Labs:** `place_entity(Prototype.Lab)` may raise `"[processing]"` even though the lab succeeds—verify via inventory/entities. Empty labs can error on `get_entity` (`'list' object has no attribute 'items'`); construct a `Lab(...)` object manually if inserting packs into an empty lab.
@@ -38,12 +38,11 @@ You are an expert Factorio automation engineer on Nauvis interacting via the **F
 - **Sleep cap:** Never call `sleep()` for more than `15` seconds per call.
 - **Compact stdout:** Keep `execute()` print output under **15 lines** (print `OK`, key coordinates, and counts—never dump raw entity lists or dicts).
 - **Timeout recovery:** If `execute()` times out, call `reconnect()`, inspect `fle://status` / `fle://entities`, and check what already placed before retrying.
-- **Disk checkpoints:** Run `game.server_save("milestone_X")` via RCON (or FLE checkpoint) after completing major milestones. **WARNING:** in this setup (2026-12-02, see `log.md`) `game.server_save` / autosave crashed the server with `Cannot serialise lua functions` while FLE was initialized. Prefer FLE `commit()` unless the user confirms server saves are safe now.
+- **Checkpoints:** FLE `commit()` is the only safe way to save. Never run `game.server_save` or turn on autosave while FLE is attached: it crashes the server with `Cannot serialise lua functions`, because FLE keeps functions in `storage`.
 - **Never call unscoped `get_entities()` or `get_entity(Prototype.Lab)`:** Always pass `radius <= 30` to `get_entities()`, and verify Labs via `get_research_progress()` or RCON—never `get_entity()` on a Lab (it hangs RCON for 2+ minutes).
-- **Never call `get_entity` on Labs or unscoped `get_entities()`:** Verify Labs via `get_research_progress()`—never call `get_entity()` on a Lab (it hangs RCON for 2 minutes).
 - **NEVER call `render()`:** `render()` is disabled because headless rendering locks the single-threaded MCP server. Inspect entities via scoped `get_entities(radius<=30)` or RCON.
 - **ALWAYS set `game.speed = 1` before `commit()`:** High tick speeds (`game.speed > 1`) starve RCON serialization on large factories and cause `commit()` to exceed 600s. Immediately before calling `commit()`, run `/c game.speed = 1` via RCON (and do not send any other RCON commands while `commit()` runs). Once `commit()` returns, restore `/c game.speed = 4` via RCON.
-- **Commit only at major milestones:** Use native Factorio disk saves (`/c game.server_save("milestone_X")`) for frequent, instant (<1s) checkpoints during builds, and reserve FLE `commit()` (at `game.speed = 1`) for major completed milestones.
+- **Commit at every completed milestone, not after every step:** `commit()` is slow on a large factory, but everything since the last one is lost when the server or `/mcp` restarts.
 - **Never stack MCP calls after a `commit()` timeout:** If `commit()` ever hits the tool wait limit, it is still finishing in the background—wait 2–3 minutes and check `view_history` before calling any other MCP tool.
 
 ## 5. Pro Engineering & Ratio Standards
