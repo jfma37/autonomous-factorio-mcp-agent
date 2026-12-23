@@ -9,16 +9,20 @@ pyproject.toml pins the exact version: go through this file again before raising
 import ast
 import base64
 import contextlib
+import copyreg
 import ctypes
 import difflib
 import functools
+import importlib
 import inspect
 import json
+import pickle
 import re
 import select
 import socket
 import threading
 import time
+import types
 import zlib
 from pathlib import Path
 
@@ -220,6 +224,11 @@ def _save_world(instance, **_options):
     return base64.b64encode(zlib.compress(json.dumps(entities).encode())).decode()
 
 
+def _listed(names):
+    more = f" and {len(names) - 10} more" if len(names) > 10 else ""
+    return ", ".join(names[:10]) + more
+
+
 def _load_world(instance, world, **_options):
     """Build a checkpoint's entities again and leave a report about it for restore()."""
     try:
@@ -230,12 +239,9 @@ def _load_world(instance, world, **_options):
     incomplete = result["incomplete"]
     report = f"{result['buildings']} buildings are back."
     if incomplete:
-        listed = ", ".join(incomplete[:10])
-        if len(incomplete) > 10:
-            listed += f" and {len(incomplete) - 10} more"
         report = (
             f"WARNING: {len(incomplete)} of {result['buildings']} buildings did not come back "
-            f"completely: {listed}."
+            f"completely: {_listed(incomplete)}."
         )
     if "problem" in result:
         report += f" The game stopped with: {result['problem']}."
@@ -259,6 +265,70 @@ def _setup_tools_whole_map(self, instance):
 
 
 LuaScriptManager.setup_tools = _setup_tools_whole_map
+
+
+# --- Variables: after a restore() most of those from earlier execute() calls were None --
+
+# Two things pickle cannot save. An imported module only needs its name, and a building from
+# place_entity() works without the script manager that FLE leaves in it but never uses.
+copyreg.pickle(types.ModuleType, lambda module: (importlib.import_module, (module.__name__,)))
+copyreg.pickle(LuaScriptManager, lambda manager: (type(None), ()))
+
+
+def _variables(namespace):
+    """Everything that earlier execute() calls defined, as the next call would see it."""
+    return {
+        name: value
+        for name, value in {**vars(namespace), **namespace.persistent_vars}.items()
+        if not name.startswith("_")
+        and name not in namespace._protected_names  # what FLE itself put there
+        and getattr(value, "__module__", None) != __name__  # the batch helpers below
+    }
+
+
+def _save_variables(namespace):
+    """Pack the variables for a checkpoint. Returns (packed, names that cannot be packed).
+
+    FLE packs them too, but its is_serializable() turns down numbers, text, lists and dicts.
+    """
+    saved, left_out = {}, []
+    for name, value in _variables(namespace).items():
+        try:
+            pickle.loads(pickle.dumps(value))  # one that fails to load would lose them all
+        except Exception:
+            left_out.append(name)
+        else:
+            saved[name] = value
+    return pickle.dumps(saved), left_out
+
+
+_load_namespace = FactorioNamespace.load
+
+
+def _load_variables(self, saved):
+    """Put back the variables of a checkpoint and add them to the report for restore().
+
+    FLE sets a variable that is not in the checkpoint to None, and code went on with that.
+    Here it is undefined again, so Python raises a NameError.
+    """
+    _load_namespace(self, saved)
+    back, gone = [], []
+    for name, value in _variables(self).items():
+        if name in self.persistent_vars:
+            back.append(name)
+        elif value is None:  # functions of this session are still there
+            gone.append(name)
+            delattr(self, name)
+    report = f" Variables that are back: {_listed(back) or 'none'}."
+    if gone:
+        report += (
+            f" WARNING: not in this checkpoint, so undefined now: {_listed(gone)}. "
+            "Set them again before you use them."
+        )
+    self.instance.restore_report += report
+
+
+FactorioNamespace.load = _load_variables
 
 
 # --- execute(): a call to a function that does not exist was skipped without an error ---
@@ -597,6 +667,8 @@ async def commit(tag_name: str, message: str = None) -> str:
 
     try:
         world = GameState.from_instance(instance)
+        variables, left_out = _save_variables(instance.namespace)
+        world.namespaces = [variables]
     except Exception as error:
         return f"Not saved, reading the world failed: {error}. Try again."
     if not _connection_ok(instance):
@@ -609,10 +681,13 @@ async def commit(tag_name: str, message: str = None) -> str:
     vcs.repo.refs.set_if_equals(f"refs/tags/{tag_name}".encode(), None, commit_id.encode())
     vcs.tag_commit(tag_name, commit_id)
     _code_file(vcs).write_text("")  # from here on it is in the checkpoint
-    return (
+    result = (
         f"Saved current state as '{tag_name}' "
         f"(commit {commit_id[:8]}, {len(entities)} entities)"
     )
+    if left_out:
+        result += f". WARNING: these variables cannot be saved: {_listed(left_out)}."
+    return result
 
 
 _fle_restore = version_control.restore.fn

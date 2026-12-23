@@ -207,6 +207,8 @@ Live Factorio 2.0.73 Spectator Client
 	- Fix: Both answer with a message that says why they are disabled and what to use instead.
 - Challenge 10 (view_code Always Empty): FLE kept the code of every execute() call in the checkpoint it made for that call. Without those slow checkpoints, view_code only answered "No code found".
 	- Fix: execute() adds its code to a file next to the checkpoints, and commit() moves it into the new checkpoint. view_code() without a tag shows what ran since the last checkpoint, even after a crash.
+- Challenge 11 (Variables Turned into None): After a restore(), most variables from earlier execute() calls were None and code went on with that. FLE saves them with the checkpoint, but its check of what can be saved turns down numbers, text, lists, dicts and buildings that place_entity() returned.
+	- Fix: commit() saves them all. A variable that is not in the checkpoint is undefined after restore(), so using it stops the code, and the answer of restore() names it.
 
 ## 4x Engine Simulation Speed & Save Crash Resolution
 - 4x Simulation Speed (game.speed = 4): Added a script.on_nth_tick(1, ...) hook in scenarios/open_world/control.lua (and applied via RCON) running the headless server at 240 UPS (4x speed), cutting smelting, belt saturation, and research wait times by 75%.

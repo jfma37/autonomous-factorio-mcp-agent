@@ -172,6 +172,36 @@ class Checkpoints(unittest.IsolatedAsyncioTestCase):
             await mcp.call("restore", ref="settings")
             self.assertEqual(lua(read), settings)
 
+    async def test_variables_come_back(self):
+        define = """
+import math
+from collections import Counter
+count = 42
+ore = 'iron'
+rows = [Position(x=1, y=2), 3]
+drills = {'coal': 7}
+furnace = place_entity(Prototype.StoneFurnace, position=Position(x=3, y=3))
+def double(number):
+    return math.floor(number * 2)
+endless = (i for i in rows)
+"""
+        show = "print(count, ore, rows, drills, furnace.position, double(4), Counter('aab')['a'])"
+        shown = "(42, 'iron', [Position(x=1.0, y=2.0), 3], {'coal': 7}, Position(x=3.0, y=3.0), 8, 2)"
+        async with mcp_server() as mcp:
+            await mcp.call("execute", code=define)
+            answer = await mcp.call("commit", tag_name="variables")
+            await mcp.call("execute", code="count = 43\nrows.append(4)\nlater = 5")
+            report = await mcp.call("restore", ref="variables")
+            self.assertIn(shown, await mcp.call("execute", code=show))
+            self.assertIn("NameError", await mcp.call("execute", code="print(later)"))
+            self.assertIn("cannot be saved: endless.", answer)
+            self.assertIn("undefined now: endless, later.", report)
+
+        async with mcp_server() as mcp:  # and after a restart of the MCP server
+            await mcp.read("fle://status")
+            self.assertIn("count, ore, rows", await mcp.call("restore", ref="variables"))
+            self.assertIn(shown, await mcp.call("execute", code=show))
+
 
 class Execute(unittest.IsolatedAsyncioTestCase):
     async def test_a_misspelled_function_stops_the_code(self):
