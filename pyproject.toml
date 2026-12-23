@@ -13,3 +13,8 @@ dependencies = [
     "pydantic<2.12",
     "pydocket<0.17",
 ]
+
+[tool.uv]
+# uv hard-links files from its cache by default. An edit in .venv then ends up in the cache too,
+# and from there in every new environment on this computer.
+link-mode = "copy"

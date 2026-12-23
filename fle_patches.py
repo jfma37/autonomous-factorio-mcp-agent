@@ -7,6 +7,7 @@ pyproject.toml pins the exact version: go through this file again before raising
 """
 
 import ast
+import asyncio
 import base64
 import builtins
 import contextlib
@@ -18,10 +19,13 @@ import importlib
 import inspect
 import json
 import marshal
+import os
 import pickle
 import re
 import select
 import socket
+import struct
+import subprocess
 import sys
 import threading
 import time
@@ -29,9 +33,19 @@ import types
 import zlib
 from pathlib import Path
 
-import fastmcp
+if sys.platform == "win32":
+    import msvcrt
+else:
+    import fcntl
 
+import factorio_rcon
+import fastmcp
+import gym
+from dulwich.refs import check_ref_format
+
+import fle.commons.cluster_ips
 import fle.env.instance
+from fle.commons.models.achievements import ProductionFlows
 from fle.commons.models.game_state import GameState
 from fle.commons.models.serializable_function import SerializableFunction
 from fle.env import Inventory
@@ -40,11 +54,36 @@ from fle.env.namespace import FactorioNamespace
 from fle.env.tools.agent.connect_entities import groupable_entities
 from fle.env.tools.controller import Controller
 
+ROOT = Path(__file__).resolve().parent
 EXECUTE_TIMEOUT = 60  # seconds one execute() call may run
 STOP_TIMEOUT = 10  # seconds to wait for timed-out code to stop
 CONNECT_TIMEOUT = 30  # seconds to wait for the server to accept a new connection
+CLAIM_TIMEOUT = 5  # seconds to wait for an MCP server that is shutting down, as after /mcp
 DEFAULT_RADIUS = 30  # tiles get_entities() scans when no radius is given
 ENTITIES_PER_MESSAGE = 2000  # how many entities of a checkpoint go into one RCON answer
+
+
+# --- Long answers: reading one took a minute, see get_entities() in a big factory --------
+
+
+def _receive_packets(self):
+    """Read one answer. It starts with its length, so there is no need to look for its end.
+
+    The library goes through it byte by byte, in a time that grows with the square of the length.
+    """
+    data, size = bytearray(), 4
+    while len(data) < size:
+        part = self.rcon_socket.recv(min(size - len(data), 65536))
+        if not part:
+            raise factorio_rcon.RCONClosed("The RCON server closed the connection")
+        data += part
+        if len(data) == 4:
+            size += int.from_bytes(data, "little")
+    id, type = struct.unpack_from("<ii", data, 4)
+    return [types.SimpleNamespace(id=id, type=type, body=data[12:-2].decode())]
+
+
+factorio_rcon.RCONClient.receive_packets = _receive_packets
 
 
 # --- Splitters: get_entities() never returned next to one that carried items -----------
@@ -157,8 +196,7 @@ groupable_entities.consolidate_underground_belts = _join_underground_belts
 def _lua(instance, script):
     """Run Lua in the game and return the value it returns.
 
-    The game compresses the answer, because the RCON client needs time that grows with the
-    square of its length: minutes for a few megabytes.
+    The game compresses the answer, which is a few megabytes for a big factory.
     """
     code = " ".join(script.split())  # an RCON command can't contain line breaks
     answer = instance.rcon_client.send_command(
@@ -532,7 +570,7 @@ FactorioNamespace.log = _log_with_line
 def _rcon_password():
     """Read the password like docker-compose.yml does: only the printable characters."""
     try:
-        content = (Path(__file__).resolve().parent / "config" / "rconpw").read_bytes()
+        content = (ROOT / "config" / "rconpw").read_bytes()
     except FileNotFoundError:
         raise SystemExit(
             "config/rconpw is missing. Create it with `uv run python setup_local.py`, then "
@@ -544,18 +582,52 @@ def _rcon_password():
 fle.env.instance.RCON_PASSWORD = _rcon_password()
 
 
-# --- FastMCP: FLE still passes `dependencies`, which is deprecated since 2.11.4 --------
+# --- Factorio server: FLE connected to every container with "factorio_" in its name -----
 
-_FastMCP = fastmcp.FastMCP
+
+def _find_server():
+    """Find the server of this project's docker-compose.yml, in the form that FLE expects.
+
+    FLE took the one with the lowest port, and connecting also empties the world. So with two
+    servers on one computer it failed on the password of the other one, or emptied both.
+    """
+    command = ["docker", "compose", "port", "factorio_0", "27015"]
+    try:
+        # Without DEVNULL Docker would share the stdin that carries the messages of Claude Code.
+        found = subprocess.run(
+            command, cwd=ROOT, stdin=subprocess.DEVNULL, capture_output=True,
+            encoding="utf-8", errors="replace",
+        )
+    except FileNotFoundError:
+        raise RuntimeError("the docker command was not found. Is Docker installed?") from None
+    if found.returncode != 0:
+        raise RuntimeError(
+            "the server of this project is not running. Start it with `docker compose up -d "
+            f"--wait`. Docker says: {found.stderr.strip()}"
+        )
+    return ["127.0.0.1"], [], [int(found.stdout.strip().rpartition(":")[2])]
+
+
+fle.commons.cluster_ips.get_local_container_ips = _find_server
+
+
+# --- Import FLE's MCP server -----------------------------------------------------------
+#
+# The import used to connect to Factorio, so just opening Claude Code emptied the world. That
+# connection was only there for fle://metrics. Now the first tool that needs one connects.
+# FLE also still passes `dependencies` to FastMCP, which is deprecated since 2.11.4.
+
+_FastMCP, _make = fastmcp.FastMCP, gym.make
 fastmcp.FastMCP = lambda *args, dependencies=None, **kwargs: _FastMCP(*args, **kwargs)
+gym.make = lambda *args, **kwargs: types.SimpleNamespace(reset=lambda: None)
 try:
-    # Importing FLE's server also connects to the running Factorio container.
     from fle.env.protocols._mcp import mcp
 finally:
-    fastmcp.FastMCP = _FastMCP
+    fastmcp.FastMCP, gym.make = _FastMCP, _make
 
 from fle.env.protocols._mcp import prompts, resources, tools, unix_tools, version_control  # noqa: E402, F401
-from fle.env.protocols._mcp.init import initialize_session, state  # noqa: E402
+from fle.env.protocols._mcp.init import state  # noqa: E402
+from fle.env.protocols._mcp.repository import FactorioMCPRepository  # noqa: E402
 
 
 def _replace_tool(function):
@@ -690,6 +762,62 @@ def _ensure_connection(instance):
         _open_connection(instance)
 
 
+def _claim_server():
+    """Make this the only MCP server of the project that connects. Returns the file that it locks.
+
+    Every Claude Code window starts one, and the world that the first window is building in
+    would be emptied when the second one connects. The lock ends with the process, also after
+    a crash.
+    """
+    path = ROOT / ".claude-code" / "connected.lock"
+    path.parent.mkdir(exist_ok=True)
+    file = os.open(path, os.O_RDWR | os.O_CREAT)
+    deadline = time.monotonic() + CLAIM_TIMEOUT
+    while True:
+        try:
+            if sys.platform == "win32":
+                os.lseek(file, 1000, os.SEEK_SET)  # what is locked can't be read by others
+                msvcrt.locking(file, msvcrt.LK_NBLCK, 1)
+            else:
+                fcntl.flock(file, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            break
+        except OSError:
+            if time.monotonic() < deadline:
+                time.sleep(0.2)
+                continue
+            os.lseek(file, 0, os.SEEK_SET)
+            owner = os.read(file, 100).decode()
+            os.close(file)
+            raise RuntimeError(
+                "another Claude Code window of this project is using the Factorio server "
+                f"(process {owner}). Connecting empties the world, so only one window can use "
+                "it. Ask the user to commit() in that window and close it, or to end that "
+                "process if there is no such window. Then reconnect() and restore() work here."
+            ) from None
+    os.ftruncate(file, 0)
+    os.lseek(file, 0, os.SEEK_SET)
+    os.write(file, str(os.getpid()).encode())
+    return file
+
+
+async def _connect():
+    """Connect if needed. Raises when there is no usable connection to be had."""
+    if not state.active_server:
+        claim = _claim_server()
+        try:
+            state.active_server = state.create_factorio_instance(0)
+        except BaseException:
+            os.close(claim)
+            raise
+        state.get_vcs()  # a new project gets its first checkpoint here, of the empty world
+    _ensure_connection(state.active_server)
+    return state.active_server
+
+
+# FLE's version connects to each server twice and doesn't tell why it failed.
+resources.initialize_session = lambda _context: _connect()
+
+
 def _stop(worker, instance):
     """Stop timed-out code. Otherwise it keeps building and answering behind the agent's back."""
     deadline = time.monotonic() + STOP_TIMEOUT
@@ -740,6 +868,21 @@ def _code_file(vcs):
     return Path(f"{vcs.instance_repo_dir}.py")
 
 
+def _tag_name(name):
+    """Replace what Git or Windows don't allow in the name of a checkpoint, such as spaces."""
+    return "-".join(filter(None, re.split(r'[\s\x00-\x1f\x7f~^:?*\[\\<>|"]+', name)))
+
+
+def _known_ref(vcs, ref):
+    """Find a checkpoint by the name that commit() was given, by its real name or by its ID."""
+    return ref if vcs.get_tag(ref) else _tag_name(ref)
+
+
+# After a restore() FLE tries to put back files that it saved with the checkpoint, but fails
+# on the first one and only logs that. There is just the code, and view_code() finds that.
+FactorioMCPRepository.restore_files_from_commit = lambda self, commit_id: {}
+
+
 def _record_code(vcs, call):
     with _code_file(vcs).open("a", encoding="utf-8") as file:
         file.write(f"# --- {time.strftime('%Y-%m-%d %H:%M:%S')}: {call}\n\n")
@@ -776,20 +919,13 @@ async def execute(code: str) -> str:
     """
     # FLE saves the whole world, commits it and dumps it to /tmp after every call. On a
     # grown factory that took over two minutes per call, so this only runs the code.
-    if not state.active_server:
-        await initialize_session(None)
-    vcs = state.get_vcs()
-    if not vcs:
-        return "VCS not initialized. Please connect to a server first."
-
-    instance = state.active_server
-    _install_helpers(instance.namespace)
     try:
-        _ensure_connection(instance)
+        instance = await _connect()
     except Exception as error:
-        return f"[not run] - no RCON connection: {error}"
+        return f"[not run] - no connection to the Factorio server: {error}"
+    _install_helpers(instance.namespace)
 
-    _record_code(vcs, f"execute()\n{code}")
+    _record_code(state.get_vcs(), f"execute()\n{code}")
     output, timed_out = _run(instance, code)
     if not timed_out and _connection_ok(instance):
         return f"[fast-exec] - stdio:\n{output}"
@@ -813,11 +949,12 @@ async def execute(code: str) -> str:
 @_replace_tool
 async def reconnect() -> str:
     """
-    Open a new RCON connection to the Factorio server without resetting the world
+    Open a new RCON connection to the Factorio server. Only the first connection of a session empties the world
     """
-    if not state.active_server:
-        return await initialize_session(None)
     try:
+        if not state.active_server:
+            await _connect()
+            return "Connected to the Factorio server. This emptied the world, restore() brings a checkpoint back."
         _open_connection(state.active_server)
     except Exception as error:
         return f"Reconnect failed: {error}"
@@ -830,12 +967,15 @@ async def commit(tag_name: str, message: str = None) -> str:
     Save the current game state as a checkpoint that restore() can return to
 
     Args:
-        tag_name: Name to give this checkpoint
+        tag_name: Name to give this checkpoint. Spaces and characters like : become dashes.
         message: Optional message to describe this checkpoint
     """
     vcs = state.get_vcs()
     if not vcs:
         return "No active Factorio server connection. Use reconnect() first."
+    tag = _tag_name(tag_name)
+    if not check_ref_format(f"refs/tags/{tag}".encode()):
+        return f"Not saved, '{tag_name}' can't be used as a name. Use letters, digits and dashes."
     instance = state.active_server
     try:
         _ensure_connection(instance)
@@ -855,13 +995,17 @@ async def commit(tag_name: str, message: str = None) -> str:
     # FLE's version tags the last commit first and never moves a tag that is already on
     # disk. Without a commit per execute() that made tags point one checkpoint too early.
     commit_id = vcs.commit(world, message or tag_name, _recorded_code(vcs))
-    vcs.repo.refs.set_if_equals(f"refs/tags/{tag_name}".encode(), None, commit_id.encode())
-    vcs.tag_commit(tag_name, commit_id)
     _code_file(vcs).write_text("")  # from here on it is in the checkpoint
-    result = (
-        f"Saved current state as '{tag_name}' "
-        f"(commit {commit_id[:8]}, {len(entities)} entities)"
-    )
+    details = f"(commit {commit_id[:8]}, {len(entities)} entities)"
+    try:
+        vcs.repo.refs.set_if_equals(f"refs/tags/{tag}".encode(), None, commit_id.encode())
+        vcs.tag_commit(tag, commit_id)
+        result = f"Saved current state as '{tag}' {details}"
+    except Exception as error:  # e.g. a name that this operating system doesn't allow
+        result = (
+            f"Saved current state {details}, but not its name '{tag}': {error}. "
+            f"restore('{commit_id[:8]}') brings it back"
+        )
     if left_out:
         result += f". WARNING: these variables cannot be saved: {_listed(left_out)}."
     return result
@@ -878,16 +1022,13 @@ async def restore(ref: str) -> str:
     Args:
         ref: Tag name or commit ID (can be abbreviated)
     """
-    if not state.active_server:
-        await initialize_session(None)
     # Without a connection FLE restores nothing and still reports success.
-    instance = state.active_server
     try:
-        _ensure_connection(instance)
+        instance = await _connect()
     except Exception as error:
-        return f"Not restored, there is no RCON connection: {error}"
+        return f"Not restored, there is no connection to the Factorio server: {error}"
     instance.restore_report = ""
-    result = await _fle_restore(ref)
+    result = await _fle_restore(_known_ref(state.get_vcs(), ref))
     if instance.restore_report:
         _record_code(state.get_vcs(), f"restore({ref!r})")
     if not _connection_ok(instance):
@@ -907,13 +1048,13 @@ async def view_code(ref: str = "", limit: int = 5) -> str:
         ref: Tag name or commit ID of a checkpoint. Leave it out for the code since the last one.
         limit: How many calls to show, counted back from the latest one
     """
-    if not state.active_server:
-        await initialize_session(None)
+    try:
+        await _connect()
+    except Exception as error:
+        return f"No connection to the Factorio server: {error}"
     vcs = state.get_vcs()
-    if not vcs:
-        return "No active Factorio server connection. Use reconnect() first."
     if ref:
-        return _latest_calls(await _fle_view_code(ref), limit)
+        return _latest_calls(await _fle_view_code(_known_ref(vcs, ref)), limit)
     code = _recorded_code(vcs)
     if not code:
         return "No code ran since the last checkpoint. view_code(<tag>) shows the code that led to one."
@@ -944,16 +1085,6 @@ async def render(center_x: float = 0, center_y: float = 0) -> str:
 # --- MCP resources ---------------------------------------------------------------------
 
 
-async def _connect():
-    """Connect if needed. Raises when there is no usable connection to be had."""
-    if not state.active_server:
-        result = await initialize_session(None)
-        if not state.active_server:
-            raise RuntimeError(result)
-    _ensure_connection(state.active_server)
-    return state.active_server
-
-
 @_replace_resource
 async def status() -> str:
     # FLE only looked at the connection the first time, and always reported it as fine later.
@@ -964,11 +1095,18 @@ async def status() -> str:
     return f"Connected to the Factorio server at {instance.address}:{instance.tcp_port}"
 
 
-# FLE reads the recipes from a file that is not in its package. It also did that while it
-# connected, so the first fle://status said "Failed to connect" on a working connection.
-# The running game has the recipes too, with its mods and the real amounts and times.
-state.load_recipes_from_file = dict
+@_replace_resource
+async def metrics() -> dict:
+    """What was produced (output) and used up (input) within one second of real time"""
+    # FLE also read every building on the map for this, twice, and then left them out.
+    read = (await _connect()).first_namespace._get_production_stats
+    before = ProductionFlows.from_dict(read())
+    await asyncio.sleep(1)
+    return before.get_new_flows(ProductionFlows.from_dict(read())).to_dict()
 
+
+# FLE reads the recipes from a file that is not in its package. The running game has them
+# too, with its mods and the real amounts and times.
 _READ_RECIPES = """
 local recipes = {}
 for name, recipe in pairs(prototypes.recipe) do
@@ -996,6 +1134,38 @@ async def recipe(prototype: str) -> str:
         hint = f" Similar names: {', '.join(similar)}." if similar else ""
         return f"There is no recipe '{prototype}'.{hint} fle://prototypes lists all of them."
     return json.dumps(recipes[prototype], indent=2)
+
+
+_SCORE_MANUAL = """# score
+
+`score()` returns the value that our factory has added since the last `restore()`, or since we connected, as a tuple `(total, automated)`.
+
+- `total`: everything that was produced minus everything that was used up. Each item has a price that is calculated from its recipe.
+- `automated`: the same without what we harvested and crafted by hand.
+
+```python
+before = score()[1]
+sleep(15)
+print(score()[1] - before)  # the value that our machines added meanwhile
+```
+"""
+
+_fle_manuals, _fle_manual = resources.manuals.fn, resources.manual.fn
+
+
+@_replace_resource
+async def manuals() -> dict:
+    """Get the names of all API methods. fle://api/manual/{method} explains one of them"""
+    names = (await _fle_manuals())["tools"]
+    return {"tools": sorted(set(names) - {"shift_entity"})}  # not available in execute()
+
+
+@_replace_resource
+async def manual(method: str) -> str:
+    methods = (await manuals())["tools"]
+    if method not in methods:
+        return f"There is no method '{method}'. Available methods: {', '.join(methods)}"
+    return _SCORE_MANUAL if method == "score" else await _fle_manual(method)
 
 
 @_replace_resource
