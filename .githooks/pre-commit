@@ -1,0 +1,17 @@
+#!/bin/sh
+# Stops a commit while a text file has a UTF-8 byte order mark (BOM). Windows PowerShell 5.1
+# puts one into every file it writes with -Encoding UTF8, and it does not read .editorconfig.
+# setup_local.py turns this hook on, and GitHub runs it for every pull request.
+
+files=$(git grep --cached -lI -e "$(printf '\357\273\277')")
+[ $? -eq 1 ] && exit 0 # 1 means that git grep found nothing
+
+{
+    echo "These files have a UTF-8 byte order mark (BOM):"
+    echo "$files"
+    echo "In PowerShell these commands remove it. Then add the files again:"
+    echo "$files" | while IFS= read -r file; do
+        echo "\$f = \"\$PWD/$file\"; [IO.File]::WriteAllText(\$f, [IO.File]::ReadAllText(\$f).Replace(\"\$([char]0xFEFF)\", \"\"))"
+    done
+} >&2
+exit 1

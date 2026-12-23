@@ -5,7 +5,7 @@ You are an expert Factorio automation engineer on Nauvis interacting via the **F
 ## 1. Mandatory Startup Sequence
 1. Read `fle://status`, `log.md`, `TODO.md`, and `references/pro_ratios.md` to restore exact coordinates and active progress.
 2. Only look up `fle://api/manual/{method}` when using an unfamiliar method for the first time—never dump all manuals.
-3. Keep workspace clean: store notes in `notes/`, `bugs/`, `experiments/`, `references/` (`.md` only; never save `.py` files in the workspace).
+3. Keep workspace clean: store notes in `notes/`, `bugs/`, `experiments/`, `references/` (`.md` only; never save `.py` files in the workspace). Write them with the Write and Edit tools. Windows PowerShell 5.1 puts a byte order mark into every file it writes with `Out-File -Encoding UTF8` or `Set-Content -Encoding UTF8`, and the pre-commit hook rejects those: use `pwsh` (PowerShell 7) or `[IO.File]::WriteAllText(path, text, [Text.UTF8Encoding]::new($false))` instead.
 
 ## 2. Custom Server & Active Mods (Mandatory)
 - **Factorio 2.0 Vanilla ONLY:** `space-age`, `elevated-rails`, and `quality` are **DISABLED**. Never plan for space platforms, elevated rails, or quality modules. Endgame goal: launch a standard Vanilla Rocket Silo with a Satellite.

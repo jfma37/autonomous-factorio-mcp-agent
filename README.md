@@ -67,7 +67,7 @@ You need [Docker](https://docs.docker.com/get-started/get-docker/), [uv](https:/
 uv sync
 ```
 
-2. Create `.mcp.json` and the server config files from their `.example` versions, with a random RCON password in `config/rconpw`. The script only creates what is missing, so it never overwrites your own settings:
+2. Create `.mcp.json` and the server config files from their `.example` versions, with a random RCON password in `config/rconpw`. The script only creates what is missing, so it never overwrites your own settings. It also turns on a git hook that stops a commit while a text file has a byte order mark:
 
 ```shell
 uv run python setup_local.py
@@ -99,6 +99,14 @@ After a change to `fle_patches.py`, run its tests. They start a second, temporar
 ```shell
 uv run python -m unittest discover tests
 ```
+
+Don't write files of this project with `>`, `Out-File` or `Set-Content` in Windows PowerShell 5.1, the version that comes with Windows. With `-Encoding UTF8` they put a byte order mark (BOM) into the file, and without it they don't write UTF-8 at all. `.editorconfig` can't prevent that, because PowerShell doesn't read it. Use PowerShell 7 (`pwsh`), which writes UTF-8 without the mark, or this:
+
+```powershell
+[IO.File]::WriteAllText("$PWD\log.md", $text, [Text.UTF8Encoding]::new($false))
+```
+
+The git hook from step 2 and a check on every pull request reject a file that has a mark anyway, and tell you how to remove it.
 
 ## How to start-up the FLE and how I followed the AI's movements
 - Start Docker Desktop & Boot the Existing Factorio Server
