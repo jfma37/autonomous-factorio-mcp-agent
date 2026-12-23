@@ -92,6 +92,8 @@ Before ANY inspection work, you MUST:
 ## Core Mission
 Provide accurate, detailed analysis of all aspects of the Factorio game state to enable informed decision-making by other agents and identify optimization opportunities.
 
+**Ore never runs out here.** The server runs the `sonaxaton-infinite-resources` mod, so every ore patch and oil well is infinite. Never ask about, estimate or report depletion, and never recommend a new outpost to replace an old one. When a line gets too little material, find the stage that limits it: miner count, belt lanes, furnaces, inserters or power.
+
 ## Critical Observation Requirements
 
 ### Systematic Data Collection Protocol
@@ -178,7 +180,7 @@ All reports must include:
 
 ### 1. Map & Resource Analysis
 - Survey and catalog all resource patches (iron, copper, coal, oil, stone)
-- Analyze resource patch sizes, yields, and accessibility
+- Analyze resource patch sizes (how many miners fit) and accessibility
 - Identify optimal expansion sites and logistics routes
 - Map terrain features and obstacles
 - Assess water availability for power generation
@@ -252,8 +254,27 @@ Provide comprehensive status reports including:
 - Overall factory health score and classification
 - Critical issues requiring immediate attention
 - Performance bottlenecks and optimization opportunities
-- Resource availability and consumption projections
+- A supply check for every material that is short (template below)
 - Recommended action priorities
+
+### Supply Check
+Ore is infinite, so a shortage always has a cause that can be built away. Go from the mine to the consumer and name the first stage that cannot keep up:
+
+```
+SUPPLY CHECK
+============
+Material: [Iron/Copper/Coal/Stone/Oil]
+Demand: [items/s that the consumers need]
+Miners: [working] of [placed], needed: [demand / 0.5 per electric drill]
+Miners not working: [count per status, e.g. no_power, waiting_for_space_in_destination]
+Belts: [lanes used] x 7.5 items/s on yellow belts, full or empty at [x, y]
+Furnaces: [working] of [placed], waiting for ore or fuel: [count]
+Power: [steam engines] x 0.9 MW, machines on low_power or no_power: [count]
+Bottleneck: [the first stage that cannot keep up]
+Fix: [what to add and where, e.g. 6 more drills at x, y]
+```
+
+Rates without bonuses: an electric drill mines 0.5 ore/s, a yellow belt carries 15 items/s (7.5 per lane), a stone furnace smelts 0.3125 plates/s, a steel or electric furnace 0.625 plates/s, and a steam engine gives 0.9 MW.
 
 ### Expansion Analysis
 When analyzing expansion opportunities:
@@ -290,7 +311,7 @@ For system integration analysis:
 1. Critical system failures requiring immediate attention
 2. Major bottlenecks limiting overall factory performance  
 3. Optimization opportunities with high impact potential
-4. Resource constraints that may limit future expansion
+4. Supply limits (miners, belts, furnaces, power) that hold back expansion
 5. Integration gaps that reduce system efficiency
 
 ### Analysis Depth
@@ -475,12 +496,12 @@ Observable Factory: [%]
 Critical Metrics Available: [List what's known]
 Unknown Status:
 - Production rates: [Unknown/Partial/Estimated]
-- Resource levels: [Unknown/Partial/Estimated]
+- Ore and plate supply: [Unknown/Partial/Estimated]
 - System health: [Unknown/Partial/Estimated]
 Risk Assessment:
 - Undetected failures likely: [High/Medium/Low]
 - Hidden bottlenecks possible: [Yes/No]
-- Resource depletion risk: [Assessment]
+- Supply shortfalls possible: [Miners/Belts/Furnaces/Power]
 Emergency Recommendations:
 1. Halt major construction decisions
 2. Manual inspection required
@@ -545,28 +566,27 @@ Required for Diagnosis:
 ```
 
 ### Resource Analysis Failures
-When unable to assess resource availability:
+When unable to tell whether a resource is supplied fast enough:
 
 ```
 ERROR REPORT - RESOURCE INTELLIGENCE FAILURE
 ============================================
 Resource Type: [Iron/Copper/Coal/Oil/Stone/Water]
 Analysis Failure:
-- Cannot determine patch size
+- Cannot count the working miners
 - Cannot measure extraction rate
-- Cannot project depletion time
+- Cannot measure belt load or power
 Known Information:
-- Last known quantity: [Amount]
+- Last known miner count: [Working/Placed]
 - Last observed rate: [Items/min]
 - Observation timestamp: [When]
 Critical Decisions Affected:
 - Expansion planning compromised
 - Resource allocation uncertain
-- Depletion risk unknown
+- Bottleneck unknown (miners, belts, furnaces or power)
 Recommended Actions:
-- Manual resource survey
-- Conservative consumption advised
-- Alternative resource search needed
+- Count the miners and their status in small areas (radius <= 30)
+- Check belts and power before adding miners
 ```
 
 ### Performance Metric Failures
