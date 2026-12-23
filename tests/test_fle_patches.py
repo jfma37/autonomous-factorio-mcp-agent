@@ -167,6 +167,36 @@ class Checkpoints(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(lua(chests), columns)
             self.assertIn("5 buildings are back", report)
 
+    async def test_a_server_that_starts_from_a_save_works(self):
+        async with mcp_server() as mcp:
+            await mcp.read("fle://status")
+        # Factorio can't save functions, so FLE's have to go first. The rest of its data stays.
+        lua(
+            """local seen = {}
+            local function clean(t)
+                seen[t] = true
+                for key, value in pairs(t) do
+                    if type(value) == "function" then t[key] = nil
+                    elseif type(value) == "table" and not seen[value] then clean(value) end
+                end
+            end
+            clean(storage) game.server_save("fle")"""
+        )
+        save = copy / "saves" / "fle.zip"
+        self.addCleanup(save.unlink)
+        for _ in range(100):
+            if save.exists():
+                break
+            await asyncio.sleep(0.1)
+        await asyncio.to_thread(compose, "restart", "-t", "1")
+        await asyncio.to_thread(compose, "up", "-d", "--wait")
+        self.assertNotEqual(lua("rcon.print(table_size(storage.__lua_script_checksums))"), "0")
+        async with mcp_server() as mcp:
+            await mcp.read("fle://status")
+            place = "print(place_entity(Prototype.StoneFurnace, position=Position(x=3, y=3)).position)"
+            self.assertIn("x=3.0, y=3.0", await mcp.call("execute", code=place))
+            self.assertIn("Saved", await mcp.call("commit", tag_name="from-a-save"))
+
     async def test_settings_come_back(self):
         build = """
             local surface, force = game.surfaces[1], "player"

@@ -386,6 +386,26 @@ def _setup_tools_whole_map(self, instance):
 LuaScriptManager.setup_tools = _setup_tools_whole_map
 
 
+# --- Saves: commit() and place_entity() failed after the server started from one --------
+
+_init_action_checksums = LuaScriptManager.init_action_checksums
+
+
+def _forget_scripts_of_a_save(self):
+    """Let FLE load all its scripts again when the game has none of them.
+
+    A save can't hold functions, but it does hold the list of scripts that were loaded when it
+    was made. FLE trusted that list and skipped them, so the game lacked their functions.
+    """
+    self.rcon_client.send_command(
+        "/sc if not storage.get_lua_script_checksums then storage.__lua_script_checksums = nil end"
+    )
+    return _init_action_checksums(self)
+
+
+LuaScriptManager.init_action_checksums = _forget_scripts_of_a_save
+
+
 # --- Variables: after a restore() most of those from earlier execute() calls were None --
 
 # Two things pickle cannot save. An imported module only needs its name, and a building from
