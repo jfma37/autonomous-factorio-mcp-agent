@@ -24,7 +24,10 @@ from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
 REPO = Path(__file__).resolve().parent.parent
-NOT_COPIED = (".git", ".venv", ".claude-code", ".fle", ".mcp.json", "docs", "rconpw", "saves")
+NOT_COPIED = (
+    ".git", ".venv", ".claude-code", ".fle", ".mcp.json", ".env", "docs", "rconpw", "saves",
+    "server-settings.json",
+)
 
 # FLE connects to every container with "factorio_" in its name and resets its world. That is
 # why the test server is called something else, and why FLE only gets to see that one here.
@@ -48,7 +51,7 @@ def free_port(kind):
 
 
 def compose(*args):
-    subprocess.run(
+    return subprocess.run(
         ["docker", "compose", "-p", f"fle-patches-test-{rcon_port}", *args],
         cwd=copy, check=True, capture_output=True, text=True,
     )
@@ -67,7 +70,7 @@ def setUpModule():
     text = file.read_text(encoding="utf-8")
     for old, new in (
         ("factorio_0:", f"{SERVICE}:"),
-        ("127.0.0.1:34197:", f"127.0.0.1:{game_port}:"),
+        ("127.0.0.1}:34197:", f"127.0.0.1}}:{game_port}:"),
         ("127.0.0.1:27000:", f"127.0.0.1:{rcon_port}:"),
     ):
         assert text.count(old) == 1, f"docker-compose.yml has changed: {old}"
@@ -106,6 +109,24 @@ async def mcp_server():
 
             session.call, session.read = call, read
             yield session
+
+
+class Server(unittest.TestCase):
+    def test_an_open_game_port_needs_user_verification(self):
+        config = json.loads(compose("config", "--format", "json").stdout)
+        ports = config["services"][SERVICE]["ports"]
+        self.assertEqual([port["host_ip"] for port in ports], ["127.0.0.1", "127.0.0.1"])
+
+        settings = (copy / "config" / "server-settings.json").read_text(encoding="utf-8")
+        self.assertIs(json.loads(settings)["require_user_verification"], False)
+
+        # The server can't run without a password either, so this also ends if it isn't refused.
+        password = copy / "config" / "rconpw"
+        self.addCleanup(password.write_bytes, password.read_bytes())
+        password.write_bytes(b"")
+        with self.assertRaises(subprocess.CalledProcessError) as refused:
+            compose("run", "--rm", "-T", "-e", "GAME_ADDRESS=0.0.0.0", SERVICE)
+        self.assertIn("require_user_verification", refused.exception.stderr)
 
 
 class Checkpoints(unittest.IsolatedAsyncioTestCase):

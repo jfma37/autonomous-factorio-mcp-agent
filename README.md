@@ -108,6 +108,16 @@ Don't write files of this project with `>`, `Out-File` or `Set-Content` in Windo
 
 The git hook from step 2 and a check on every pull request reject a file that has a mark anyway, and tell you how to remove it.
 
+### Who can join
+Only this computer can reach the server, because `docker-compose.yml` opens both ports on `127.0.0.1`. Keep it like that while `require_user_verification` in `config/server-settings.json` is off, which is the default. The server then doesn't check who a player really is, and the whitelist only compares names. So anyone who reaches the game port could join under your name and run console commands as an admin.
+
+To let others join:
+1. Set `require_user_verification` to `true`. Factorio's login server then confirms every player, so everyone needs a Factorio account, and the server only starts with an internet connection.
+2. Add their usernames to `config/server-whitelist.json`.
+3. Create a file `.env` next to `docker-compose.yml` with the line `GAME_ADDRESS=0.0.0.0`, then run `docker compose up -d --wait`.
+
+Without step 1 the server doesn't start, and `docker compose logs` says why. Never open the RCON port 27000 to others: with its password one can do anything in the game.
+
 ## How to start-up the FLE and how I followed the AI's movements
 - Start Docker Desktop & Boot the Existing Factorio Server
 1. Open Docker Desktop from the Windows Start Menu and wait until the bottom-left indicator turns green (Engine running).

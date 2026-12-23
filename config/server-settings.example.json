@@ -18,7 +18,10 @@
   "_comment_token": "Authentication token. May be used instead of 'password' above.",
   "token": "",
   "game_password": "",
-  "_comment_require_user_verification": "When set to true, the server will only allow clients that have a valid Factorio.com account",
+  "_comment_require_user_verification": [
+    "When set to true, the server will only allow clients that have a valid Factorio.com account",
+    "When false, anyone who reaches the game port can join under any name on the whitelist, also as an admin. That is fine while the port is only open on this computer"
+  ],
   "require_user_verification": false,
   "_comment_max_upload_in_kilobytes_per_second": "optional, default value is 0. 0 means unlimited.",
   "max_upload_in_kilobytes_per_second": 0,

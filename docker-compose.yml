@@ -14,6 +14,12 @@ services:
       else
         START="--start-server-load-scenario open_world --map-gen-seed 44340"
       fi
+      # Without user verification anyone who reaches the game port can join under any name on
+      # the whitelist, also as an admin. So the port must not be open to others then.
+      if [ "$$GAME_ADDRESS" != 127.0.0.1 ] && ! grep -q '"require_user_verification" *: *true' /opt/factorio/config/server-settings.json; then
+        echo "Not started: GAME_ADDRESS opens the game port on $$GAME_ADDRESS, but require_user_verification is not true in config/server-settings.json." >&2
+        exit 1
+      fi
       # Keep only the printable characters, exactly like fle_patches.py does. A line break or
       # byte order mark that an editor added to the file must not change the password.
       RCON_PASSWORD=$$(tr -cd '!-~' < /opt/factorio/config/rconpw)
@@ -31,6 +37,8 @@ services:
           cpus: '4'
           memory: 8192m
     entrypoint: []
+    environment:
+      GAME_ADDRESS: ${GAME_ADDRESS:-127.0.0.1}
     healthcheck:
       # Port 27015 (6987 in hex) is listening, so RCON is up. Connecting to it instead
       # would add lines to the server log on every check.
@@ -40,9 +48,10 @@ services:
       retries: 3
       start_period: 60s
     # Only this computer can connect. Without 127.0.0.1 Docker opens both ports to the whole
-    # network, and on Linux it does so past firewalls such as UFW.
+    # network, and on Linux it does so past firewalls such as UFW. "Who can join" in README.md
+    # explains how to open the game port with GAME_ADDRESS. Never open the RCON port.
     ports:
-    - 127.0.0.1:34197:34197/udp
+    - ${GAME_ADDRESS:-127.0.0.1}:34197:34197/udp
     - 127.0.0.1:27000:27015/tcp
     pull_policy: missing
     restart: unless-stopped
