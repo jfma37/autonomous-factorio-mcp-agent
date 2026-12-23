@@ -10,6 +10,7 @@ checkpoints are not touched, even while they are running.
 import asyncio
 import contextlib
 import json
+import os
 import re
 import shutil
 import socket
@@ -30,19 +31,7 @@ NOT_COPIED = (
     "server-settings.json",
 )
 
-# FLE connects to every container with "factorio_" in its name and resets its world. That is
-# why the test server is called something else, and why FLE only gets to see that one here.
-SERVICE = "testserver"
-LAUNCHER = """
-import runpy, sys
-stdout, sys.stdout = sys.stdout, sys.stderr
-import fle.commons.cluster_ips, fle.env.gym_env.registry
-only_the_test_server = lambda: (["127.0.0.1"], [{game_port}], [{rcon_port}])
-fle.commons.cluster_ips.get_local_container_ips = only_the_test_server
-fle.env.gym_env.registry.get_local_container_ips = only_the_test_server
-sys.stdout = stdout
-runpy.run_path("run_mcp.py", run_name="__main__")
-"""
+SERVICE = "factorio_0"
 
 
 def free_port(kind):
@@ -53,32 +42,26 @@ def free_port(kind):
 
 def compose(*args):
     return subprocess.run(
-        ["docker", "compose", "-p", f"fle-patches-test-{rcon_port}", *args],
-        cwd=copy, check=True, capture_output=True, text=True,
+        ["docker", "compose", *args],
+        cwd=copy, env=environment, check=True, capture_output=True, text=True,
     )
 
 
 def setUpModule():
-    global copy, game_port, rcon_port
+    global copy, environment, rcon_port
     folder = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
     unittest.addModuleCleanup(folder.cleanup)
     copy = Path(folder.name).resolve() / "copy"
     shutil.copytree(REPO, copy, ignore=shutil.ignore_patterns(*NOT_COPIED))
     subprocess.run([sys.executable, "setup_local.py"], cwd=copy, check=True, capture_output=True)
 
-    game_port, rcon_port = free_port(socket.SOCK_DGRAM), free_port(socket.SOCK_STREAM)
-    file = copy / "docker-compose.yml"
-    text = file.read_text(encoding="utf-8")
-    for old, new in (
-        ("factorio_0:", f"{SERVICE}:"),
-        ("127.0.0.1}:34197:", f"127.0.0.1}}:{game_port}:"),
-        ("127.0.0.1:27000:", f"127.0.0.1:{rcon_port}:"),
-    ):
-        assert text.count(old) == 1, f"docker-compose.yml has changed: {old}"
-        text = text.replace(old, new)
-    file.write_text(text, encoding="utf-8")
-    launcher = LAUNCHER.format(game_port=game_port, rcon_port=rcon_port)
-    (copy / "launcher.py").write_text(launcher, encoding="utf-8")
+    rcon_port = free_port(socket.SOCK_STREAM)
+    environment = {
+        **os.environ,
+        "COMPOSE_PROJECT_NAME": f"fle-patches-test-{rcon_port}",
+        "GAME_PORT": str(free_port(socket.SOCK_DGRAM)),
+        "RCON_PORT": str(rcon_port),
+    }
 
     for name in ("saves", ".fle/data/_screenshots", "mods"):
         (copy / name).mkdir(parents=True, exist_ok=True)
@@ -96,8 +79,10 @@ def lua(script):
 
 @contextlib.asynccontextmanager
 async def mcp_server():
-    """Start the MCP server like Claude Code does. That also resets the world."""
-    server = StdioServerParameters(command=sys.executable, args=["launcher.py"], cwd=copy)
+    """Start the MCP server like Claude Code does. The first tool call empties the world."""
+    server = StdioServerParameters(
+        command=sys.executable, args=["run_mcp.py"], cwd=copy, env=environment
+    )
     with open(copy / "mcp.log", "a") as log:
         async with stdio_client(server, errlog=log) as streams, ClientSession(*streams) as session:
             await session.initialize()
@@ -129,6 +114,30 @@ class Server(unittest.TestCase):
         with self.assertRaises(subprocess.CalledProcessError) as refused:
             compose("run", "--rm", "-T", "-e", "GAME_ADDRESS=0.0.0.0", SERVICE)
         self.assertIn("require_user_verification", refused.exception.stderr)
+
+    def test_other_projects_with_fle_do_not_find_the_server(self):
+        # FLE connects to every container that this command lists, and empties its world.
+        command = ["docker", "ps", "--filter", "name=factorio_", "--format", "{{.Ports}}"]
+        listed = subprocess.run(command, check=True, capture_output=True, text=True).stdout
+        self.assertNotIn(f":{rcon_port}->", listed)
+
+
+class Windows(unittest.IsolatedAsyncioTestCase):
+    async def test_only_one_can_use_the_server(self):
+        place = 'game.surfaces[1].create_entity{name = "iron-chest", position = {0.5, 5.5}, force = "player"}'
+        count = 'rcon.print(game.surfaces[1].count_entities_filtered{name = "iron-chest"})'
+        lua("game.tick_paused = false")  # the first command only shows a warning in a new world
+        lua(place)
+        async with mcp_server() as second:
+            async with mcp_server() as first:
+                self.assertEqual(lua(count), "1")  # opening a window does not touch the world
+                self.assertIn(f":{rcon_port}", await first.read("fle://status"))
+                lua(place)
+                for answer in (await second.read("fle://status"), await second.call("reconnect")):
+                    self.assertIn("another Claude Code window", answer)
+                self.assertEqual(lua(count), "1")
+                self.assertIn("still here", await first.call("execute", code="print('still here')"))
+            self.assertIn("Connected", await second.call("reconnect"))
 
 
 class Checkpoints(unittest.IsolatedAsyncioTestCase):
@@ -226,6 +235,19 @@ endless = (i for i in rows)
             await mcp.read("fle://status")
             self.assertIn("count, ore, rows", await mcp.call("restore", ref="variables"))
             self.assertIn(shown, await mcp.call("execute", code=show))
+
+
+    async def test_any_name_works(self):
+        async with mcp_server() as mcp:
+            await mcp.read("fle://status")
+            for name, tag in (("Phase 3: 4.1 done?", "Phase-3-4.1-done"), ('a<b>|"c"', "a-b-c")):
+                with self.subTest(name):
+                    self.assertIn(f"'{tag}'", await mcp.call("commit", tag_name=name))
+                    self.assertIn(f"{tag}: ", await mcp.call("list_tags"))
+                    for ref in (name, tag):
+                        self.assertIn("Successfully restored", await mcp.call("restore", ref=ref))
+            self.assertIn("Not saved", await mcp.call("commit", tag_name=".."))
+        self.assertNotIn("Error restoring files", (copy / "mcp.log").read_text(encoding="utf-8"))
 
 
 class Execute(unittest.IsolatedAsyncioTestCase):
@@ -350,6 +372,19 @@ add = counter()
 
 
 class Entities(unittest.IsolatedAsyncioTestCase):
+    async def test_a_big_factory_fits_in_the_time_limit(self):
+        build = """
+            for x = -25, 24 do for y = -25, 24 do
+                game.surfaces[1].create_entity{name = "iron-chest", position = {x + 0.5, y + 0.5}, force = "player"}
+            end end
+        """
+        async with mcp_server() as mcp:
+            await mcp.read("fle://status")
+            lua(build)
+            output = await mcp.call("execute", code="print(len(get_entities()))")
+            self.assertIn("(2500,)", output)
+            self.assertIn("output", json.loads(await mcp.read("fle://metrics")))
+
     async def test_the_filter_from_the_manual_works(self):
         code = """
 place_entity(Prototype.StoneFurnace, position=Position(x=3, y=3))
@@ -428,6 +463,15 @@ class Resources(unittest.IsolatedAsyncioTestCase):
         for disabled in ("ls", "man", "cat", "find", "grep", "render"):
             with self.subTest(disabled):
                 self.assertNotIn(f"`{disabled}`", tools["execute"] + tutorial)
+
+    async def test_every_method_has_a_manual(self):
+        async with mcp_server() as mcp:
+            methods = json.loads(await mcp.read("fle://api/manual"))["tools"]
+            self.assertIn("score", methods)
+            for method in methods:
+                with self.subTest(method):
+                    self.assertIn(method, await mcp.read(f"fle://api/manual/{method}"))
+                    self.assertNotIn("Error", await mcp.call("execute", code=method))
 
     async def test_agents_can_read_the_manuals(self):
         # In background agents Claude Code keeps MCP tools, but not its ReadMcpResourceTool.

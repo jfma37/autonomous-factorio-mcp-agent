@@ -1,5 +1,7 @@
 services:
   factorio_0:
+    # Without "factorio_" in the name, or other projects with FLE empty this world too.
+    container_name: ${COMPOSE_PROJECT_NAME}-server
     image: factoriotools/factorio:2.0.73
     platform: ${DOCKER_PLATFORM:-linux/amd64}
     command:
@@ -51,8 +53,8 @@ services:
     # network, and on Linux it does so past firewalls such as UFW. "Who can join" in README.md
     # explains how to open the game port with GAME_ADDRESS. Never open the RCON port.
     ports:
-    - ${GAME_ADDRESS:-127.0.0.1}:34197:34197/udp
-    - 127.0.0.1:27000:27015/tcp
+    - ${GAME_ADDRESS:-127.0.0.1}:${GAME_PORT:-34197}:34197/udp
+    - 127.0.0.1:${RCON_PORT:-27000}:27015/tcp
     pull_policy: missing
     restart: unless-stopped
     user: factorio

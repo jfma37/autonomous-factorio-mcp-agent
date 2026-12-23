@@ -92,7 +92,7 @@ docker compose up -d --wait
 
 6. To watch, copy everything in `mods/` to the mods folder of your Factorio 2.0.73 client, so both sides run the same mods.
 
-Start the server before Claude Code. FLE connects to it as soon as Claude Code starts the MCP server, and that fails if the server is down.
+The first tool that Claude uses in a session connects to the server. That empties the world, so `restore()` a checkpoint right after it. Only one Claude Code window at a time can use the server: in a second one the tools leave the world alone and say why they don't work.
 
 After a change to `fle_patches.py`, run its tests. They start a second, temporary server and leave your factory alone:
 
@@ -108,13 +108,30 @@ Don't write files of this project with `>`, `Out-File` or `Set-Content` in Windo
 
 The git hook from step 2 and a check on every pull request reject a file that has a mark anyway, and tell you how to remove it.
 
+If you ever edited FLE's files in `.venv` by hand, uv's cache may have the edits too and put them into every new environment. These commands bring the original files back:
+
+```shell
+uv cache clean factorio-learning-environment
+uv sync --reinstall-package factorio-learning-environment
+```
+
+### Two servers on one computer
+A second copy of this project needs ports of its own. Create a file `.env` next to its `docker-compose.yml` with these lines, then run `docker compose up -d --wait`. Do this before the first checkpoint, because each RCON port has its own:
+
+```shell
+GAME_PORT=34198
+RCON_PORT=27001
+```
+
+Each copy only connects to the server of its own folder. Give the folders different names, because Docker tells the servers apart by them.
+
 ### Who can join
 Only this computer can reach the server, because `docker-compose.yml` opens both ports on `127.0.0.1`. Keep it like that while `require_user_verification` in `config/server-settings.json` is off, which is the default. The server then doesn't check who a player really is, and the whitelist only compares names. So anyone who reaches the game port could join under your name and run console commands as an admin.
 
 To let others join:
 1. Set `require_user_verification` to `true`. Factorio's login server then confirms every player, so everyone needs a Factorio account, and the server only starts with an internet connection.
 2. Add their usernames to `config/server-whitelist.json`.
-3. Create a file `.env` next to `docker-compose.yml` with the line `GAME_ADDRESS=0.0.0.0`, then run `docker compose up -d --wait`.
+3. Add the line `GAME_ADDRESS=0.0.0.0` to the file `.env` next to `docker-compose.yml` (create it if there is none), then run `docker compose up -d --wait`.
 
 Without step 1 the server doesn't start, and `docker compose logs` says why. Never open the RCON port 27000 to others: with its password one can do anything in the game.
 
@@ -129,17 +146,21 @@ docker compose up -d --wait
 ```
 
 - Launch Claude Code & Restore Your Latest Checkpoint
-1. In the same PowerShell window (PS <your project folder>>), start Claude Code on medium effort:
+1. In the same PowerShell window (PS <your project folder>>), start Claude Code on medium effort (or replace `medium` with `high`):
 
 ```shell
-claude --model sonnet --effort medium (or high)
+claude --model sonnet --effort medium
+```
 
-(Or use claude --continue --model sonnet --effort medium if you want to resume your previous chat history.)
+Or use this if you want to resume your previous chat history:
+
+```shell
+claude --continue --model sonnet --effort medium
 ```
 
 2. Once connected (factorio-fle shows green under /mcp), paste this startup prompt so Claude reconnects and restores your saved world state:
 
-```shell
+```text
 Call reconnect(), check view_history() / list_tags() to restore our latest checkpoint if the server reset on startup, verify fle://status, log.md, and TODO.md, and tell me which step in TODO.md is next.
 ```
 
@@ -233,6 +254,14 @@ Live Factorio 2.0.73 Spectator Client
 	- Fix: Python runs the code now. execute() only keeps what FLE adds on purpose: names of FLE can't be redefined, `return` ends the code, and `print()` shows the line it is on.
 - Challenge 13 (Underground Belts Break get_entities()): The call failed, with only a number as the reason, when the two ends of an underground belt were more than 4 tiles apart or one of them was outside the scanned area. It also left out a belt that only had items on the right lane of its entrance, without an error. connect_entities() failed in the same way on a line with an underground belt.
 	- Fix: The ends are matched by the connection the game reports instead of a search within 4 tiles, and every belt is in the answer with the right number of items.
+- Challenge 15 (Long Answers Take a Minute): In the finished factory get_entities() took almost 60 seconds with its default radius, and fle://metrics over 100. FLE's RCON client goes through an answer byte by byte, in a time that grows with the square of its length, and fle://metrics also read every building on the map just to leave them out.
+	- Fix: Answers are read by the length they start with, and fle://metrics only asks for the production statistics. Both take 1 to 3 seconds now.
+- Challenge 16 (A Second Window Empties the World): FLE connected as soon as Claude Code started, which resets the world. So a second window in the same project deleted what the first one was building, without a warning.
+	- Fix: Only the first tool call connects, and only one MCP server per project can. The others say which process is using the server.
+- Challenge 17 (Two Factorio Servers on One Computer): FLE connected to every container with "factorio_" in its name and used the one with the lowest port. With a second project the MCP server didn't start, or both worlds were emptied if they had the same password.
+	- Fix: The MCP server asks Docker Compose for the port of its own server, and the container's name no longer matches what other projects with FLE look for.
+- Challenge 18 (Checkpoints Without a Name): With a space or a colon in the name, commit() failed after saving, so the checkpoint could only be restored by its hash.
+	- Fix: Characters that Git or Windows don't allow in a name become dashes, and restore() also finds the checkpoint by the original name.
 
 ## 4x Engine Simulation Speed & Save Crash Resolution
 - 4x Simulation Speed (game.speed = 4): Added a script.on_nth_tick(1, ...) hook in scenarios/open_world/control.lua (and applied via RCON) running the headless server at 240 UPS (4x speed), cutting smelting, belt saturation, and research wait times by 75%.
