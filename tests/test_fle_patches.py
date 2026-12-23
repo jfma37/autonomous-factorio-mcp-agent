@@ -235,6 +235,32 @@ class Execute(unittest.IsolatedAsyncioTestCase):
                     self.assertIn("NameError: name 'place_entitty' is not defined", output)
                     self.assertNotIn("furnaces placed", output)
 
+    async def test_variables_keep_what_a_statement_changes(self):
+        define = """
+x, y, item, count, old = 0, 0, 0, 0, 0
+def bump():
+    global count
+    count += 1
+    return count
+"""
+        change = """
+x, y = 5, 6
+x, y = y, x
+for item in ('belt', 'pipe'):
+    first, *rest = item
+number = bump()
+del old
+"""
+        show = "print(x, y, item, first, rest, number, count)"
+        async with mcp_server() as mcp:
+            await mcp.call("execute", code=define)
+            for code in (change + show, show):  # in the same call and in the next one
+                output = await mcp.call("execute", code=code)
+                self.assertIn("(6, 5, 'pipe', 'p', ['i', 'p', 'e'], 1, 1)", output)
+            self.assertIn("NameError", await mcp.call("execute", code="print(old)"))
+            output = await mcp.call("execute", code="x, nearest = 1, 2")
+            self.assertIn("Cannot redefine 'nearest'", output)
+
     async def test_view_code_shows_what_ran(self):
         async with mcp_server() as mcp:
             await mcp.call("execute", code="print('first')")

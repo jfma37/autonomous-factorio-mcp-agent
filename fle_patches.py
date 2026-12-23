@@ -16,6 +16,7 @@ import functools
 import importlib
 import inspect
 import json
+import marshal
 import pickle
 import re
 import select
@@ -30,8 +31,9 @@ import fastmcp
 
 import fle.env.instance
 from fle.commons.models.game_state import GameState
+from fle.commons.models.serializable_function import SerializableFunction
 from fle.env.lua_manager import LuaScriptManager
-from fle.env.namespace import FactorioNamespace
+from fle.env.namespace import FactorioNamespace, wrap_for_serialization
 from fle.env.tools.controller import Controller
 
 EXECUTE_TIMEOUT = 60  # seconds one execute() call may run
@@ -352,7 +354,58 @@ def _execute_node_checked(self, node, eval_dict, parent_node=None):
     return _execute_node(self, node, eval_dict, parent_node)
 
 
-FactorioNamespace.execute_node = _execute_node_checked
+# --- execute(): `x, y = 5, 6` was undone when x and y already existed -------------------
+
+
+def _execute_node_keeping_changes(self, node, eval_dict, parent_node=None):
+    """Run a statement and store every variable that it changes.
+
+    FLE puts the stored variables back after each statement, but on its own it only stores
+    what a plain `x = 5` changes. So x silently had its old value again after `x, y = 5, 6`,
+    `for x in ...`, `with ... as x` or `del x`.
+    """
+    for target in getattr(node, "targets", []):
+        for part in ast.walk(target):
+            if isinstance(part, ast.Name) and isinstance(part.ctx, ast.Store):
+                self._check_protected(part.id)  # FLE only checks a plain `x = 5`
+    if parent_node is not None:  # part of a loop, for example: the whole loop gets here too
+        return _execute_node_checked(self, node, eval_dict, parent_node)
+
+    scope = vars(self).setdefault("_scope", {})  # always the same one, for the functions
+    scope.clear()
+    scope.update(eval_dict, print=self.log)
+    try:
+        return _execute_node_checked(self, node, scope)
+    finally:  # also when the code fails or runs out of time
+        # Python itself forgets the name in `except ... as name` after the block.
+        errors = {part.name for part in ast.walk(node) if isinstance(part, ast.ExceptHandler)}
+        for name in {*eval_dict, *scope} - self._protected_names - errors:
+            if name.startswith("_"):
+                continue
+            if name not in scope:
+                self.persistent_vars.pop(name, None)
+                vars(self).pop(name, None)
+            elif name not in eval_dict or scope[name] is not eval_dict[name]:
+                self.persistent_vars[name] = wrap_for_serialization(scope[name])
+                setattr(self, name, scope[name])
+        eval_dict.clear()
+        eval_dict.update(scope)
+
+
+FactorioNamespace.execute_node = _execute_node_keeping_changes
+
+
+def _function_in_scope(namespace, function):
+    """Let a function use the variables of the code around it, like in Python.
+
+    FLE gives it a copy of them for each call, and only takes changes back when the call is a
+    statement of its own. So `n = bump()` lost what bump() changed with `global`.
+    """
+    code = marshal.loads(function.code_bytes)
+    return types.FunctionType(code, namespace._scope, function.name, function.defaults)
+
+
+SerializableFunction.reconstruct = staticmethod(_function_in_scope)
 
 
 # --- RCON password: FLE hardcodes "factorio", the server takes it from config/rconpw ----

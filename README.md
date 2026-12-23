@@ -227,6 +227,8 @@ Live Factorio 2.0.73 Spectator Client
 	- Fix: execute() adds its code to a file next to the checkpoints, and commit() moves it into the new checkpoint. view_code() without a tag shows what ran since the last checkpoint, even after a crash.
 - Challenge 11 (Variables Turned into None): After a restore(), most variables from earlier execute() calls were None and code went on with that. FLE saves them with the checkpoint, but its check of what can be saved turns down numbers, text, lists, dicts and buildings that place_entity() returned.
 	- Fix: commit() saves them all. A variable that is not in the checkpoint is undefined after restore(), so using it stops the code, and the answer of restore() names it.
+- Challenge 12 (Old Values Come Back): In execute(), `x, y = 5, 6` was undone without an error when x and y already existed. The same happened to swaps, loop variables, `del x`, and to what a function changed with `global` in a line like `n = bump()`. After every statement FLE puts back the variables it has stored, but it only stored what a plain `x = 5` changes.
+	- Fix: execute() stores every change, and functions use the same variables as the code that calls them, like in plain Python.
 
 ## 4x Engine Simulation Speed & Save Crash Resolution
 - 4x Simulation Speed (game.speed = 4): Added a script.on_nth_tick(1, ...) hook in scenarios/open_world/control.lua (and applied via RCON) running the headless server at 240 UPS (4x speed), cutting smelting, belt saturation, and research wait times by 75%.
