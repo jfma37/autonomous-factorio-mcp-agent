@@ -184,6 +184,23 @@ class Execute(unittest.IsolatedAsyncioTestCase):
                     self.assertIn("NameError: name 'place_entitty' is not defined", output)
                     self.assertNotIn("furnaces placed", output)
 
+    async def test_view_code_shows_what_ran(self):
+        async with mcp_server() as mcp:
+            await mcp.call("execute", code="print('first')")
+            await mcp.call("execute", code="print('second')")
+            self.assertIn("print('first')", await mcp.call("view_code"))
+            latest = await mcp.call("view_code", limit=1)
+            self.assertIn("print('second')", latest)
+            self.assertNotIn("print('first')", latest)
+
+            await mcp.call("commit", tag_name="code")
+            self.assertIn("No code ran", await mcp.call("view_code"))
+            self.assertIn("print('first')", await mcp.call("view_code", ref="code"))
+            await mcp.call("execute", code="print('third')")
+
+        async with mcp_server() as mcp:  # the code outlives a restart of the MCP server
+            self.assertIn("print('third')", await mcp.call("view_code"))
+
 
 class Resources(unittest.IsolatedAsyncioTestCase):
     async def test_status_tells_whether_the_connection_works(self):

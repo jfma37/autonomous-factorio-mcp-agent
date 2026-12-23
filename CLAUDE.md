@@ -44,7 +44,7 @@ You are an expert Factorio automation engineer on Nauvis interacting via the **F
 - **Never call unscoped `get_entities()` or `get_entity(Prototype.Lab)`:** Always pass `radius <= 30` to `get_entities()`, and verify Labs via `get_research_progress()` or RCON—never `get_entity()` on a Lab (it hangs RCON for 2+ minutes).
 - **NEVER call `render()` or read `fle://render/...`:** both are disabled because headless rendering locks the single-threaded MCP server. Inspect entities via scoped `get_entities(radius<=30)` or RCON.
 - **`commit()` works at any `game.speed`:** it takes about 3 seconds for 9,000 entities and 15 for 35,000, so there is no need to slow the game down first.
-- **Commit at every completed milestone, not after every step:** everything since the last one is lost when the server or `/mcp` restarts.
+- **Commit at every completed milestone, not after every step:** everything since the last one is lost when the server or `/mcp` restarts. Only the code is kept: `view_code()` shows the latest `execute()` calls since the last checkpoint, and `view_code(tag)` the ones that led to an earlier one.
 - **Never stack MCP calls after a `commit()` timeout:** If `commit()` ever hits the tool wait limit, it is still finishing in the background—wait 2–3 minutes and check `view_history` before calling any other MCP tool.
 
 ## 5. Pro Engineering & Ratio Standards

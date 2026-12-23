@@ -485,6 +485,33 @@ def _run(instance, code):
     return outcome[0] if outcome else instance._extract_partial_output(), timed_out
 
 
+# --- Code history: view_code() needs what execute() ran, without a checkpoint per call --
+
+
+def _code_file(vcs):
+    """The code that ran since the last commit(). A file, so it outlives the MCP server."""
+    return Path(f"{vcs.instance_repo_dir}.py")
+
+
+def _record_code(vcs, call):
+    with _code_file(vcs).open("a", encoding="utf-8") as file:
+        file.write(f"# --- {time.strftime('%Y-%m-%d %H:%M:%S')}: {call}\n\n")
+
+
+def _recorded_code(vcs):
+    file = _code_file(vcs)
+    return file.read_text(encoding="utf-8").strip() if file.exists() else ""
+
+
+def _latest_calls(text, limit):
+    """Shorten a text with recorded code to its latest calls."""
+    start, *calls = re.split(r"(?m)^(?=# --- \d{4}-\d\d-\d\d \d\d:\d\d:\d\d: )", text)
+    hidden = max(0, len(calls) - limit)
+    if hidden:
+        start += f"# Earlier calls left out: {hidden}. A higher limit shows them.\n\n"
+    return start + "".join(calls[hidden:])
+
+
 # --- MCP tools -------------------------------------------------------------------------
 
 
@@ -504,7 +531,8 @@ async def execute(code: str) -> str:
     # grown factory that took over two minutes per call, so this only runs the code.
     if not state.active_server:
         await initialize_session(None)
-    if not state.get_vcs():
+    vcs = state.get_vcs()
+    if not vcs:
         return "VCS not initialized. Please connect to a server first."
 
     instance = state.active_server
@@ -514,6 +542,7 @@ async def execute(code: str) -> str:
     except Exception as error:
         return f"[not run] - no RCON connection: {error}"
 
+    _record_code(vcs, f"execute()\n{code}")
     output, timed_out = _run(instance, code)
     if not timed_out and _connection_ok(instance):
         return f"[fast-exec] - stdio:\n{output}"
@@ -576,9 +605,10 @@ async def commit(tag_name: str, message: str = None) -> str:
 
     # FLE's version tags the last commit first and never moves a tag that is already on
     # disk. Without a commit per execute() that made tags point one checkpoint too early.
-    commit_id = vcs.commit(world, message or tag_name)
+    commit_id = vcs.commit(world, message or tag_name, _recorded_code(vcs))
     vcs.repo.refs.set_if_equals(f"refs/tags/{tag_name}".encode(), None, commit_id.encode())
     vcs.tag_commit(tag_name, commit_id)
+    _code_file(vcs).write_text("")  # from here on it is in the checkpoint
     return (
         f"Saved current state as '{tag_name}' "
         f"(commit {commit_id[:8]}, {len(entities)} entities)"
@@ -606,9 +636,36 @@ async def restore(ref: str) -> str:
         return f"Not restored, there is no RCON connection: {error}"
     instance.restore_report = ""
     result = await _fle_restore(ref)
+    if instance.restore_report:
+        _record_code(state.get_vcs(), f"restore({ref!r})")
     if not _connection_ok(instance):
         return "Not restored completely, the RCON connection broke. Try again."
     return f"{result}. {instance.restore_report}" if instance.restore_report else result
+
+
+_fle_view_code = version_control.view_code.fn
+
+
+@_replace_tool
+async def view_code(ref: str = "", limit: int = 5) -> str:
+    """
+    View the code that execute() ran since the last checkpoint, or the code that led to an earlier one
+
+    Args:
+        ref: Tag name or commit ID of a checkpoint. Leave it out for the code since the last one.
+        limit: How many calls to show, counted back from the latest one
+    """
+    if not state.active_server:
+        await initialize_session(None)
+    vcs = state.get_vcs()
+    if not vcs:
+        return "No active Factorio server connection. Use reconnect() first."
+    if ref:
+        return _latest_calls(await _fle_view_code(ref), limit)
+    code = _recorded_code(vcs)
+    if not code:
+        return "No code ran since the last checkpoint. view_code(<tag>) shows the code that led to one."
+    return _latest_calls(f"Code since the last checkpoint:\n\n```python\n{code}\n```", limit)
 
 
 @_replace_tool
