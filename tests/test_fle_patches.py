@@ -227,9 +227,16 @@ class Resources(unittest.IsolatedAsyncioTestCase):
             await mcp.read("fle://status")
             for answer in (await mcp.call("render"), await mcp.read("fle://render/0/0/30")):
                 self.assertIn("Rendering is disabled", answer)
+
+    async def test_nothing_recommends_a_disabled_tool(self):
+        async with mcp_server() as mcp:
+            tools = {tool.name: tool.description for tool in (await mcp.list_tools()).tools}
             tutorial = (await mcp.get_prompt("tutorial")).messages[0].content.text
-            self.assertIn("view_code", tutorial)
-            self.assertNotIn("render", tutorial.lower())
+        self.assertIn("fle://api/manual", tools["execute"])
+        self.assertIn("`view_code`", tutorial)
+        for disabled in ("ls", "man", "cat", "find", "grep", "render"):
+            with self.subTest(disabled):
+                self.assertNotIn(f"`{disabled}`", tools["execute"] + tutorial)
 
     async def test_agents_can_read_the_manuals(self):
         # In background agents Claude Code keeps MCP tools, but not its ReadMcpResourceTool.

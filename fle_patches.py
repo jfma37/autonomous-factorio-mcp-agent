@@ -522,7 +522,7 @@ async def execute(code: str) -> str:
 
     All API methods and types (e.g. Direction, Prototype) are already in the namespace, so there is no need to import them.
 
-    If you are confused about what methods are available, use `ls` followed by `man` to read the manual about a method.
+    fle://api/manual lists the methods, and fle://api/manual/{method} explains one of them. fle://status, fle://inventory, fle://position and fle://entities/{x}/{y}/{radius} show the current state. The read_resource tool can read all of these.
 
     Args:
         code: Python code to execute
@@ -778,9 +778,9 @@ _load_tutorial = prompts.load_tutorial_md
 
 
 def _load_tutorial_without_disabled_tools():
-    """FLE's tutorial without the lines that recommend something that is disabled here."""
+    """FLE's tutorial without the lines that recommend rendering, or FLE's Unix-like tools."""
     lines = _load_tutorial().splitlines()
-    return "\n".join(line for line in lines if "render" not in line.lower())
+    return "\n".join(line for line in lines if not re.search("(?i)render|unix-like|`grep`", line))
 
 
 prompts.load_tutorial_md = _load_tutorial_without_disabled_tools
