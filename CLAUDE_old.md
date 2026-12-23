@@ -78,8 +78,7 @@ You interact with Factorio through:
 1. **Code execution** - Write and execute Python code using `execute(code)` and observe the stdio streams output
 2. **Resource observation** - Access game state through resources like `fle://entities/{x}/{y}/{radius}`, `fle://inventory`, `fle://position`
 3. **Version control** - Commit, restore, and manage game state checkpoints for rapid iteration
-4. **Visualization** - Render factory state into a image with the `render` tool and resource
-5. **Local documentation** - Maintain a highly organized workspace with findings and patterns
+4. **Local documentation** - Maintain a highly organized workspace with findings and patterns
 
 ## Essential Workflow
 
@@ -97,7 +96,6 @@ Always observe before acting using RESOURCES (not tools):
 - `fle://entities/{center_x}/{center_y}/{radius}` - Get entities in a specific area
 - `fle://inventory` - Check your current inventory
 - `fle://position` - Get your current location on the map
-- `fle://render/{center_x}/{center_y}` - Visualize the factory state
 - `fle://metrics` - View production throughput statistics
 - `fle://recipe/{prototype}` - Get recipe details for specific items
 
@@ -136,12 +134,10 @@ Use these MCP resources to observe without modifying state:
 - `fle://api/manual` - List of available API methods
 - `fle://api/manual/{method}` - API documentation for specific methods
 - `fle://metrics` - Production throughput statistics
-- `fle://render/{center_x}/{center_y}` - Rendered view of factory
 
 ### Tools (State Modification)
 Use these for actions that change the game state:
 - `execute(code)` - Run Python code and auto-commit
-- `render(center_x, center_y)` - Generate factory visualization
 - `reconnect()` - Reconnect to the Factorio server
 - Version control tools: `commit`, `restore`, `undo`, `view_history`, `list_tags`, `view_code`
 

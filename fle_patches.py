@@ -12,6 +12,7 @@ import contextlib
 import ctypes
 import difflib
 import functools
+import inspect
 import json
 import re
 import select
@@ -324,7 +325,9 @@ def _replace_tool(function):
 
 def _replace_resource(function):
     """Let the FLE resource that has the same name run `function`."""
-    getattr(resources, function.__name__).fn = function
+    resource = getattr(resources, function.__name__)
+    resource.fn = function
+    resource.description = inspect.getdoc(function) or resource.description
     return function
 
 
@@ -617,10 +620,16 @@ async def undo() -> str:
     )
 
 
+RENDER_DISABLED = (
+    "Rendering is disabled, because it locks up the single-threaded MCP server. "
+    "Inspect the factory via get_entities(radius<=30) or RCON instead."
+)
+
+
 @_replace_tool
 async def render(center_x: float = 0, center_y: float = 0) -> str:
     """Disabled, because headless rendering locks up the single-threaded MCP server."""
-    return "render() is disabled on headless Docker. Inspect via get_entities(radius<=30) or RCON."
+    return RENDER_DISABLED
 
 
 # --- MCP resources ---------------------------------------------------------------------
@@ -680,6 +689,12 @@ async def recipe(prototype: str) -> str:
     return json.dumps(recipes[prototype], indent=2)
 
 
+@_replace_resource
+async def render_at(center_x: str, center_y: str, radius: str) -> str:
+    """Disabled, because headless rendering locks up the single-threaded MCP server."""
+    return RENDER_DISABLED
+
+
 # With an output schema Claude Code gets the text as JSON, which has \n instead of line breaks.
 @mcp.tool(annotations={"readOnlyHint": True}, output_schema=None)
 async def read_resource(ctx: fastmcp.Context, uri: str = "") -> str:
@@ -698,3 +713,17 @@ async def read_resource(ctx: fastmcp.Context, uri: str = "") -> str:
         f"{address}: {' '.join((resource.description or '').split())}"
         for address, resource in offered.items()
     )
+
+
+# --- MCP prompts -----------------------------------------------------------------------
+
+_load_tutorial = prompts.load_tutorial_md
+
+
+def _load_tutorial_without_disabled_tools():
+    """FLE's tutorial without the lines that recommend something that is disabled here."""
+    lines = _load_tutorial().splitlines()
+    return "\n".join(line for line in lines if "render" not in line.lower())
+
+
+prompts.load_tutorial_md = _load_tutorial_without_disabled_tools
