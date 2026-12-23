@@ -1,0 +1,2 @@
+# A shell script with Windows line ends does not run, not even in Git for Windows.
+.githooks/pre-commit text eol=lf

@@ -1,4 +1,4 @@
-﻿# Factorio 2.0 Vanilla + Mods (20 SPM Rocket Launch Ratios)
+# Factorio 2.0 Vanilla + Mods (20 SPM Rocket Launch Ratios)
 # Mods: infinite-resources, squeak-through-2, enable-all-feature-flags, far-reach
 
 ## Total 20 SPM + Rocket Resource Budget (Assembler 2s, speed 0.75)

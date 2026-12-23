@@ -1,5 +1,3 @@
-version: '3'
-
 services:
   factorio_0:
     image: factoriotools/factorio:2.0.73
@@ -8,6 +6,7 @@ services:
     - /bin/sh
     - -c
     - |
+      set -e
       rm -rf /opt/factorio/data/elevated-rails /opt/factorio/data/quality /opt/factorio/data/space-age
       mkdir -p /factorio/saves
       if ls /factorio/saves/*.zip >/dev/null 2>&1; then
@@ -15,12 +14,21 @@ services:
       else
         START="--start-server-load-scenario open_world --map-gen-seed 44340"
       fi
+      # Without user verification anyone who reaches the game port can join under any name on
+      # the whitelist, also as an admin. So the port must not be open to others then.
+      if [ "$$GAME_ADDRESS" != 127.0.0.1 ] && ! grep -q '"require_user_verification" *: *true' /opt/factorio/config/server-settings.json; then
+        echo "Not started: GAME_ADDRESS opens the game port on $$GAME_ADDRESS, but require_user_verification is not true in config/server-settings.json." >&2
+        exit 1
+      fi
+      # Keep only the printable characters, exactly like fle_patches.py does. A line break or
+      # byte order mark that an editor added to the file must not change the password.
+      RCON_PASSWORD=$$(tr -cd '!-~' < /opt/factorio/config/rconpw)
       exec /opt/factorio/bin/x64/factorio $$START \
         --port 34197 --server-settings /opt/factorio/config/server-settings.json \
         --map-gen-settings /opt/factorio/config/map-gen-settings.json \
         --map-settings /opt/factorio/config/map-settings.json \
         --server-banlist /opt/factorio/config/server-banlist.json --rcon-port 27015 \
-        --rcon-password "factorio" --server-whitelist /opt/factorio/config/server-whitelist.json \
+        --rcon-password "$${RCON_PASSWORD:?config/rconpw is empty}" --server-whitelist /opt/factorio/config/server-whitelist.json \
         --use-server-whitelist --server-adminlist /opt/factorio/config/server-adminlist.json \
         --mod-directory /opt/factorio/mods
     deploy:
@@ -29,9 +37,22 @@ services:
           cpus: '4'
           memory: 8192m
     entrypoint: []
+    environment:
+      GAME_ADDRESS: ${GAME_ADDRESS:-127.0.0.1}
+    healthcheck:
+      # Port 27015 (6987 in hex) is listening, so RCON is up. Connecting to it instead
+      # would add lines to the server log on every check.
+      test: ["CMD", "grep", "-q", ":6987 00000000:0000 0A", "/proc/net/tcp"]
+      interval: 5s
+      timeout: 3s
+      retries: 3
+      start_period: 60s
+    # Only this computer can connect. Without 127.0.0.1 Docker opens both ports to the whole
+    # network, and on Linux it does so past firewalls such as UFW. "Who can join" in README.md
+    # explains how to open the game port with GAME_ADDRESS. Never open the RCON port.
     ports:
-    - 34197:34197/udp
-    - 27000:27015/tcp
+    - ${GAME_ADDRESS:-127.0.0.1}:34197:34197/udp
+    - 127.0.0.1:27000:27015/tcp
     pull_policy: missing
     restart: unless-stopped
     user: factorio
@@ -42,7 +63,7 @@ services:
     - source: ./config
       target: /opt/factorio/config
       type: bind
-    - source: ../../.fle/data/_screenshots
+    - source: ./.fle/data/_screenshots
       target: /opt/factorio/script-output
       type: bind
     - source: ./mods

@@ -1,5 +1,11 @@
-[Factorio AI: Total Automation]
-Copyright 2026 [jfma37]
+Factorio AI: Total Automation
+Copyright 2026 jfma37
+https://github.com/jfma37/autonomous-factorio-mcp-agent
 
-This software includes code developed by [jfma37] ([https://github.com/jfma37]).
-Original repository: https://github.com/[jfma37]/[autonomous-factorio-mcp-agent]
+This project started as a clone of claude-code-plays-factorio by Jack Hopkins:
+https://github.com/JackHopkins/claude-code-plays-factorio
+
+mods/far-reach_2.0.2/ is the Factorio mod "Far Reach" 2.0.2 by Fexx, with changed
+default values in settings.lua. It is available under the MIT license:
+https://mods.factorio.com/mod/far-reach
+https://opensource.org/licenses/MIT

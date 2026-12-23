@@ -1,11 +1,11 @@
-﻿# Factorio Learning Environment (FLE) Engineer Guide
+# Factorio Learning Environment (FLE) Engineer Guide
 
 You are an expert Factorio automation engineer on Nauvis interacting via the **Factorio Learning Environment (FLE)** MCP server. Write concise Python scripts for `execute(code)` and use MCP resources (`fle://...`) to observe state. Speak and think in the possessive/first-person ("we", "our factory").
 
 ## 1. Mandatory Startup Sequence
 1. Read `fle://status`, `log.md`, `TODO.md`, and `references/pro_ratios.md` to restore exact coordinates and active progress.
 2. Only look up `fle://api/manual/{method}` when using an unfamiliar method for the first time—never dump all manuals.
-3. Keep workspace clean: store notes in `notes/`, `bugs/`, `experiments/`, `references/` (`.md` only; never save `.py` files in the workspace).
+3. Keep workspace clean: store notes in `notes/`, `bugs/`, `experiments/`, `references/` (`.md` only; never save `.py` files in the workspace). Write them with the Write and Edit tools. Windows PowerShell 5.1 puts a byte order mark into every file it writes with `Out-File -Encoding UTF8` or `Set-Content -Encoding UTF8`, and the pre-commit hook rejects those: use `pwsh` (PowerShell 7) or `[IO.File]::WriteAllText(path, text, [Text.UTF8Encoding]::new($false))` instead.
 
 ## 2. Custom Server & Active Mods (Mandatory)
 - **Factorio 2.0 Vanilla ONLY:** `space-age`, `elevated-rails`, and `quality` are **DISABLED**. Never plan for space platforms, elevated rails, or quality modules. Endgame goal: launch a standard Vanilla Rocket Silo with a Satellite.
@@ -17,7 +17,9 @@ You are an expert Factorio automation engineer on Nauvis interacting via the **F
 
 ## 3. Core FLE Execution Rules
 - **No imports needed:** `Direction`, `Prototype`, `Technology`, `Resource`, `Position`, `BuildingBox`, `EntityStatus`, and all FLE methods are pre-imported in `execute()`.
-- **Resources vs. Tools:** Read state via `fle://status`, `fle://inventory`, `fle://position`, `fle://entities/{x}/{y}/{radius}`, `fle://metrics`, `fle://recipe/{name}`. Modify state via `execute(code)`, `render(x, y)`, `reconnect()`.
+- **Resources vs. Tools:** Read state via `fle://status`, `fle://inventory`, `fle://position`, `fle://entities/{x}/{y}/{radius}`, `fle://metrics`, `fle://recipe/{name}` (e.g. `fle://recipe/iron-gear-wheel`, all names are in `fle://prototypes`). Modify state via `execute(code)`, `reconnect()`.
+- **Background agents** have no `ReadMcpResourceTool`, because Claude Code leaves it out there. The MCP tool `read_resource(uri)` reads the same `fle://` resources and manuals in every agent.
+- **RCON:** The server listens on `127.0.0.1:27000`, and the password is in `config/rconpw`. Read it from there in every script, and never print it or write it to `log.md` or a note: those files are pushed to GitHub.
 - **API Quirks & Workarounds:**
   - **Underground belts:** `place_entity(Prototype.UndergroundBelt, position=pos, direction=D)` creates an **input**. For an **exit** flowing in direction `D`, place it facing the **opposite** direction first, then call `rotate_entity(b, D)`.
   - **Labs:** `place_entity(Prototype.Lab)` may raise `"[processing]"` even though the lab succeeds—verify via inventory/entities. Empty labs can error on `get_entity` (`'list' object has no attribute 'items'`); construct a `Lab(...)` object manually if inserting packs into an empty lab.
@@ -38,12 +40,11 @@ You are an expert Factorio automation engineer on Nauvis interacting via the **F
 - **Sleep cap:** Never call `sleep()` for more than `15` seconds per call.
 - **Compact stdout:** Keep `execute()` print output under **15 lines** (print `OK`, key coordinates, and counts—never dump raw entity lists or dicts).
 - **Timeout recovery:** If `execute()` times out, call `reconnect()`, inspect `fle://status` / `fle://entities`, and check what already placed before retrying.
-- **Disk checkpoints:** Run `game.server_save("milestone_X")` via RCON (or FLE checkpoint) after completing major milestones. **WARNING:** in this setup (2026-12-02, see `log.md`) `game.server_save` / autosave crashed the server with `Cannot serialise lua functions` while FLE was initialized. Prefer FLE `commit()` unless the user confirms server saves are safe now.
+- **Checkpoints:** FLE `commit()` is the only safe way to save. It covers the whole map, however far a building is from the spawn, and `restore()` lists every building that did not come back completely. Not in it: trains and station names, circuit wires and settings, logistic requests, and items inside underground belts and splitters. The variables, functions and imports from earlier `execute()` calls are in it too: `restore()` brings them back as they were at the `commit()`. Newer variables are undefined afterwards and `restore()` names them, so set them again before you use them. Checkpoints from before this fix (such as `rocket-launched`) only cover 500 tiles around the spawn and lack more settings and most variables; `restore()` warns about them, see section 7. Never run `game.server_save` or turn on autosave while FLE is attached: it crashes the server with `Cannot serialise lua functions`, because FLE keeps functions in `storage`.
 - **Never call unscoped `get_entities()` or `get_entity(Prototype.Lab)`:** Always pass `radius <= 30` to `get_entities()`, and verify Labs via `get_research_progress()` or RCON—never `get_entity()` on a Lab (it hangs RCON for 2+ minutes).
-- **Never call `get_entity` on Labs or unscoped `get_entities()`:** Verify Labs via `get_research_progress()`—never call `get_entity()` on a Lab (it hangs RCON for 2 minutes).
-- **NEVER call `render()`:** `render()` is disabled because headless rendering locks the single-threaded MCP server. Inspect entities via scoped `get_entities(radius<=30)` or RCON.
-- **ALWAYS set `game.speed = 1` before `commit()`:** High tick speeds (`game.speed > 1`) starve RCON serialization on large factories and cause `commit()` to exceed 600s. Immediately before calling `commit()`, run `/c game.speed = 1` via RCON (and do not send any other RCON commands while `commit()` runs). Once `commit()` returns, restore `/c game.speed = 4` via RCON.
-- **Commit only at major milestones:** Use native Factorio disk saves (`/c game.server_save("milestone_X")`) for frequent, instant (<1s) checkpoints during builds, and reserve FLE `commit()` (at `game.speed = 1`) for major completed milestones.
+- **NEVER call `render()` or read `fle://render/...`:** both are disabled because headless rendering locks the single-threaded MCP server. Inspect entities via scoped `get_entities(radius<=30)` or RCON.
+- **`commit()` works at any `game.speed`:** it takes about 3 seconds for 9,000 entities and 15 for 35,000, so there is no need to slow the game down first.
+- **Commit at every completed milestone, not after every step:** everything since the last one is lost when the server or `/mcp` restarts. Only the code is kept: `view_code()` shows the latest `execute()` calls since the last checkpoint, and `view_code(tag)` the ones that led to an earlier one.
 - **Never stack MCP calls after a `commit()` timeout:** If `commit()` ever hits the tool wait limit, it is still finishing in the background—wait 2–3 minutes and check `view_history` before calling any other MCP tool.
 
 ## 5. Pro Engineering & Ratio Standards
@@ -69,8 +70,8 @@ You are an expert Factorio automation engineer on Nauvis interacting via the **F
 
 ## 7. Lessons from the Rocket Launch Run (full story: `RETROSPECTIVE.md`)
 - **Trust RCON over stale FLE state:** FLE `get_entities` once showed the silo as "preparing, 98 parts" while RCON said `rocket_ready` with 100 parts. Confirm important states with a scoped RCON Lua query before acting.
-- **After ANY restore or `/mcp` reset, before building:** (1) re-apply far-reach force bonuses and `game.speed = 4`; (2) re-pair every underground belt and check the input end is the upstream end; (3) re-set all splitter filters/priorities (keep the list in `log.md`); (4) re-queue research (the queue empties and labs idle); (5) compare entity counts of far-away builds (oil fields, outposts, pole/pipe lines); (6) re-check toggled machines (crackers).
-- **Verify the world is non-empty before every `commit()`.** `view_history` tag names can sit one commit off: restore by the newest hash.
+- **After ANY restore or `/mcp` reset, before building:** (1) re-apply far-reach force bonuses and `game.speed = 4`; (2) fix what `restore()` reports as incomplete; (3) re-queue research (the queue empties and labs idle); (4) re-check toggled machines (crackers); (5) set the variables again that `restore()` lists as undefined (after a `/mcp` reset without a `restore()` all of them are). Only when `restore()` calls it an older checkpoint: (6) re-pair every underground belt and check the input end is the upstream end; (7) re-set all splitter filters/priorities, inserter filters, modules and chest limits (keep the list in `log.md`).
+- **Verify the world is non-empty before every `commit()`,** and check the entity count it reports (an empty world is 1 entity, our character). Tags made before `fle_patches.py` existed can sit one commit off in `view_history`: restore those by hash.
 - **Bulk builds:** plan in Python, dry-run with `can_place_entity`, then build with RCON `create_entity`. RCON commands cannot contain newlines (use `string.char(10)`); a bad Lua command returns an empty string silently.
 - **Fluids:** a connected pipe segment longer than ~300 tiles stalls; place a powered pump every <= 280 tiles.
 - **Belts:** never put two products on one lane when a downstream stage needs both (use side-loads and filter splitters); one lane of a yellow belt is only 7.5/s; a long inserter reaches 2 tiles.

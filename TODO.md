@@ -1,4 +1,4 @@
-﻿# Vanilla 2.0 Rocket Launch Roadmap (20 SPM — Micro-Directive Mode)
+# Vanilla 2.0 Rocket Launch Roadmap (20 SPM — Micro-Directive Mode)
 **Active Mods:** `far-reach`, `sonaxaton-infinite-resources`, `enable-all-feature-flags`, `squeak-through-2` | **Enemies/Cliffs:** Disabled
 
 ---
@@ -118,5 +118,5 @@ The phase list above uses the "standard" ratios (`references/pro_ratios.md`). Th
 - Build order that worked: labs sized for the SPM target first (13 labs for 5 packs at ~20 SPM), then plastic/petroleum, then circuits, then the science blocks.
 - Size plastic first: 2 plastic/s per plant; budget ~6.2 plastic/s for 20 SPM of blue + purple + yellow.
 - Never put two products on one lane when a downstream stage needs both; use side-load lane tricks (dummy belt behind the corner).
-- Check `splitter_filter` / `splitter_output_priority` and underground pairing after every restore; far-away builds (oil field B) can vanish.
+- Check `splitter_filter` / `splitter_output_priority` and underground pairing after restoring an older checkpoint (`restore()` says when it is one).
 - Target for Phase 8 (rocket) still to be sized; Rocket Silo research is complete (see log.md 7.6).
