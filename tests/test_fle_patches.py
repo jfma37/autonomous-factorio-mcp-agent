@@ -10,6 +10,7 @@ checkpoints are not touched, even while they are running.
 import asyncio
 import contextlib
 import json
+import re
 import shutil
 import socket
 import subprocess
@@ -203,6 +204,19 @@ class Resources(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(cable["results"][0]["amount"], 2)
             self.assertEqual(cable["energy_required"], 0.5)
             self.assertIn("iron-gear-wheel", await mcp.read("fle://recipe/iron-gear"))
+
+    async def test_agents_can_read_the_manuals(self):
+        # In background agents Claude Code keeps MCP tools, but not its ReadMcpResourceTool.
+        async with mcp_server() as mcp:
+            manual = await mcp.call("read_resource", uri="fle://api/manual/place_entity")
+            self.assertIn("# place_entity", manual)
+            self.assertIn("fle://api/manual/{method}", await mcp.call("read_resource"))
+            offered = {tool.name for tool in (await mcp.list_tools()).tools}
+        for file in (REPO / ".claude" / "agents").glob("*.md"):
+            with self.subTest(file.name):
+                named = set(re.findall(r"mcp__factorio-fle__(\w+)", file.read_text(encoding="utf-8")))
+                self.assertIn("read_resource", named)
+                self.assertLessEqual(named, offered)
 
 
 if __name__ == "__main__":

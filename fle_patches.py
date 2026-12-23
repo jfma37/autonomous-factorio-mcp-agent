@@ -678,3 +678,23 @@ async def recipe(prototype: str) -> str:
         hint = f" Similar names: {', '.join(similar)}." if similar else ""
         return f"There is no recipe '{prototype}'.{hint} fle://prototypes lists all of them."
     return json.dumps(recipes[prototype], indent=2)
+
+
+# With an output schema Claude Code gets the text as JSON, which has \n instead of line breaks.
+@mcp.tool(annotations={"readOnlyHint": True}, output_schema=None)
+async def read_resource(ctx: fastmcp.Context, uri: str = "") -> str:
+    """
+    Read an fle:// resource, such as fle://status, fle://inventory or fle://entities/{x}/{y}/{radius}
+
+    fle://api/manual lists the API methods, and fle://api/manual/{method} explains one of them. Claude Code has a tool of its own for resources, but leaves it out of agents that run in the background.
+
+    Args:
+        uri: Address of the resource. Leave it out for a list of all resources.
+    """
+    if uri:
+        return "\n".join(part.content for part in await ctx.read_resource(uri))
+    offered = {**await mcp.get_resources(), **await mcp.get_resource_templates()}
+    return "\n".join(
+        f"{address}: {' '.join((resource.description or '').split())}"
+        for address, resource in offered.items()
+    )

@@ -201,6 +201,8 @@ Live Factorio 2.0.73 Spectator Client
 	- Fix: Both read the recipes from the running game, so they also match its mods.
 - Challenge 7 (False "Failed to connect"): The first fle://status of every session reported a failure on a working connection, because FLE loaded that same missing recipe file while it connected. Every later one said "Connected" without looking.
 	- Fix: Connecting no longer depends on the recipes, and fle://status checks the connection each time and gives the reason when there is none.
+- Challenge 8 (Background Agents Without Manuals): Claude Code starts agents in the background by default and leaves its ReadMcpResourceTool out there, so our agents could not read any fle:// resource, including FLE's manuals.
+	- Fix: The MCP server offers the same resources through a tool of its own, read_resource(). Claude Code keeps MCP tools in background agents.
 
 ## 4x Engine Simulation Speed & Save Crash Resolution
 - 4x Simulation Speed (game.speed = 4): Added a script.on_nth_tick(1, ...) hook in scenarios/open_world/control.lua (and applied via RCON) running the headless server at 240 UPS (4x speed), cutting smelting, belt saturation, and research wait times by 75%.
