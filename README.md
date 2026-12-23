@@ -108,7 +108,7 @@ Don't write files of this project with `>`, `Out-File` or `Set-Content` in Windo
 
 The git hook from step 2 and a check on every pull request reject a file that has a mark anyway, and tell you how to remove it.
 
-If you ever edited FLE's files in `.venv` by hand, uv's cache may have the edits too and put them into every new environment. These commands bring the original files back:
+If you ever edited FLE's files in `.venv` by hand, uv's cache may have the edits too and put them into every new environment. Close all Claude Code windows, because uv waits until its cache is no longer in use, then bring the original files back:
 
 ```shell
 uv cache clean factorio-learning-environment
