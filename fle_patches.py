@@ -32,8 +32,10 @@ import fastmcp
 import fle.env.instance
 from fle.commons.models.game_state import GameState
 from fle.commons.models.serializable_function import SerializableFunction
+from fle.env import Inventory
 from fle.env.lua_manager import LuaScriptManager
 from fle.env.namespace import FactorioNamespace, wrap_for_serialization
+from fle.env.tools.agent.connect_entities import groupable_entities
 from fle.env.tools.controller import Controller
 
 EXECUTE_TIMEOUT = 60  # seconds one execute() call may run
@@ -70,6 +72,81 @@ def _clean_response_with_lanes(self, response):
 
 
 Controller.clean_response = _clean_response_with_lanes
+
+
+# --- Underground belts: get_entities() failed next to them, or left them out ------------
+
+_construct_belt_groups = groupable_entities.construct_belt_groups
+
+
+def _group_belts(belts, prototype):
+    """Group connected belts, whatever the length of the underground belts among them.
+
+    FLE looks for the other end within 4 tiles, but it can be up to 9 tiles away, or outside
+    the area. That ended in a KeyError. The game knows which ends belong together, so lead
+    FLE straight there, or nowhere when the other end is missing.
+    """
+    ends = {belt.id: belt for belt in belts if getattr(belt, "connected_to", None)}
+    fields = ("input_position", "output_position", "is_input")
+    real = {id: {field: getattr(belt, field) for field in fields} for id, belt in ends.items()}
+    for belt in ends.values():
+        side = "output_position" if belt.is_input else "input_position"
+        setattr(belt, side, ends.get(belt.connected_to, belt).position)
+        belt.is_input = False  # FLE only searches for the exit of an entrance
+    try:
+        return _construct_belt_groups(belts, prototype)
+    finally:
+        for id, belt in ends.items():
+            vars(belt).update(real[id])
+
+
+def _join_underground_belts(groups):
+    """Show an underground belt as one belt when both of its ends are in the group.
+
+    FLE's version left the belt out when only the entrance had items on the right lane, and
+    counted the right lane of the exit twice.
+    """
+    for group in groups:
+        by_id = {belt.id: belt for belt in group.belts}
+        belts = []
+        for belt in group.belts:
+            other = by_id.get(getattr(belt, "connected_to", None))
+            if other is None:
+                belts.append(belt)
+            elif belt.output_position == other.position:  # this is the entrance
+                lanes = [
+                    {lane: Inventory(**end.inventory.get(lane, {})) for lane in ("left", "right")}
+                    for end in (belt, other)
+                ]
+                changes = {
+                    "is_input": True,
+                    "is_terminus": other.is_terminus,
+                    "energy": belt.energy + other.energy,
+                    "health": min(belt.health, other.health),
+                    "inventory": {lane: lanes[0][lane] + lanes[1][lane] for lane in lanes[0]},
+                }
+                belts.append(belt.model_copy(update=changes))
+
+        # The same inputs and outputs as in FLE's version.
+        at = {belt.position: belt for belt in belts}
+        group.inputs = [belt for belt in group.inputs if belt not in belts] + [
+            belt
+            for belt in belts
+            if belt.is_source
+            and getattr(at.get(belt.input_position), "output_position", None) != belt.position
+        ]
+        group.outputs = [belt for belt in group.outputs if belt not in belts] + [
+            belt
+            for belt in belts
+            if belt.is_terminus
+            and getattr(at.get(belt.output_position), "input_position", None) != belt.position
+        ]
+        group.belts = belts
+    return groups
+
+
+groupable_entities.construct_belt_groups = _group_belts
+groupable_entities.consolidate_underground_belts = _join_underground_belts
 
 
 # --- Checkpoints: FLE only saved what was within 500 tiles of the spawn ----------------

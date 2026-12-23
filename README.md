@@ -229,6 +229,8 @@ Live Factorio 2.0.73 Spectator Client
 	- Fix: commit() saves them all. A variable that is not in the checkpoint is undefined after restore(), so using it stops the code, and the answer of restore() names it.
 - Challenge 12 (Old Values Come Back): In execute(), `x, y = 5, 6` was undone without an error when x and y already existed. The same happened to swaps, loop variables, `del x`, and to what a function changed with `global` in a line like `n = bump()`. After every statement FLE puts back the variables it has stored, but it only stored what a plain `x = 5` changes.
 	- Fix: execute() stores every change, and functions use the same variables as the code that calls them, like in plain Python.
+- Challenge 13 (Underground Belts Break get_entities()): The call failed, with only a number as the reason, when the two ends of an underground belt were more than 4 tiles apart or one of them was outside the scanned area. It also left out a belt that only had items on the right lane of its entrance, without an error. connect_entities() failed in the same way on a line with an underground belt.
+	- Fix: The ends are matched by the connection the game reports instead of a search within 4 tiles, and every belt is in the answer with the right number of items.
 
 ## 4x Engine Simulation Speed & Save Crash Resolution
 - 4x Simulation Speed (game.speed = 4): Added a script.on_nth_tick(1, ...) hook in scenarios/open_world/control.lua (and applied via RCON) running the headless server at 240 UPS (4x speed), cutting smelting, belt saturation, and research wait times by 75%.

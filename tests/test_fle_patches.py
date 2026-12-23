@@ -279,6 +279,37 @@ del old
             self.assertIn("print('third')", await mcp.call("view_code"))
 
 
+class Entities(unittest.IsolatedAsyncioTestCase):
+    async def test_underground_belts_of_any_length(self):
+        # The ends of a basic one are up to 5 tiles apart, those of an express one up to 9.
+        build = """
+            for name, x in pairs({["underground-belt"] = {0.5, 5.5}, ["express-underground-belt"] = {20.5, 29.5}}) do
+                for i, kind in pairs({"input", "output"}) do
+                    local belt = game.surfaces[1].create_entity{name = name, position = {x[i], 0.5}, direction = 4, type = kind, force = "player"}
+                    if i == 1 then belt.get_transport_line(2).insert_at_back{name = "coal"} end
+                end
+            end
+            game.tick_paused = true
+        """
+        self.addCleanup(lua, "game.tick_paused = false")
+        async with mcp_server() as mcp:
+            await mcp.read("fle://status")
+            lua(build)
+            for entrance, exit in ((0.5, 5.5), (20.5, 29.5)):
+                middle = (entrance + exit) / 2
+                for x, radius, is_input, coal in (
+                    (middle, exit - middle + 1, True, 1), (entrance, 1, True, 1), (exit, 1, False, 0),
+                ):
+                    code = f"""
+for group in get_entities(position=Position(x={x}, y=0.5), radius={radius}):
+    for belt in getattr(group, 'belts', []):
+        print(belt.is_input, belt.connected_to > 0, group.inventory.get('coal'))
+"""
+                    with self.subTest(code):
+                        output = await mcp.call("execute", code=code)
+                        self.assertEqual(re.findall(r"\(.*\)", output), [f"({is_input}, True, {coal})"])
+
+
 class Resources(unittest.IsolatedAsyncioTestCase):
     async def test_status_tells_whether_the_connection_works(self):
         async with mcp_server() as mcp:
