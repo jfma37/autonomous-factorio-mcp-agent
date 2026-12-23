@@ -261,6 +261,32 @@ del old
             output = await mcp.call("execute", code="x, nearest = 1, 2")
             self.assertIn("Cannot redefine 'nearest'", output)
 
+    async def test_break_and_continue_skip_the_rest_of_the_loop(self):
+        code = """
+steps = []
+for i in range(6):
+    if i == 1:
+        continue
+    try:
+        if i == 2:
+            continue
+        if i == 4:
+            break
+    except ValueError:
+        pass
+    else:
+        steps.append('else')
+    finally:
+        steps.append('finally')
+        steps.append(i)
+    steps.append('end')
+print(steps)
+"""
+        python = {}
+        exec(code.replace("print(steps)", ""), python)
+        async with mcp_server() as mcp:
+            self.assertIn(str(python["steps"]), await mcp.call("execute", code=code))
+
     async def test_view_code_shows_what_ran(self):
         async with mcp_server() as mcp:
             await mcp.call("execute", code="print('first')")

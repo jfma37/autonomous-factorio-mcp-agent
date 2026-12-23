@@ -485,6 +485,33 @@ def _function_in_scope(namespace, function):
 SerializableFunction.reconstruct = staticmethod(_function_in_scope)
 
 
+# --- execute(): `if ...: continue` still ran the rest of the loop body -------------------
+
+
+def _execute_body(self, body, eval_dict, parent_node=None):
+    """Run the statements of a block, and stop at `break`, `continue` and `return`.
+
+    FLE's version only noticed a `break` or `continue` that was a direct part of the loop. One
+    inside an `if` or `try` took effect after the rest of the loop body had run once more.
+    """
+    loop, left_by = self.loop_context, self.loop_context.state
+    if left_by != "NORMAL":
+        if body is not getattr(parent_node, "finalbody", None):
+            return False  # the `else` of a `try` that was left with break or continue
+        loop.state = "NORMAL"
+    for node in body:
+        result = self.execute_node(self._change_print_to_log(node), eval_dict, parent_node)
+        if loop.state != "NORMAL":
+            return False
+        if isinstance(result, tuple):  # `return`
+            return result
+    loop.state = left_by
+    return True
+
+
+FactorioNamespace.execute_body = _execute_body
+
+
 # --- RCON password: FLE hardcodes "factorio", the server takes it from config/rconpw ----
 
 
