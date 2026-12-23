@@ -262,6 +262,8 @@ Live Factorio 2.0.73 Spectator Client
 	- Fix: The MCP server asks Docker Compose for the port of its own server, and the container's name no longer matches what other projects with FLE look for.
 - Challenge 18 (Checkpoints Without a Name): With a space or a colon in the name, commit() failed after saving, so the checkpoint could only be restored by its hash.
 	- Fix: Characters that Git or Windows don't allow in a name become dashes, and restore() also finds the checkpoint by the original name.
+- Challenge 19 (Nothing Works After Starting From a Save): When the newest file in saves/ was made while FLE had been in use, commit() and place_entity() failed with "attempt to call a nil value" after a server restart. A save can't hold FLE's functions, but it does hold the list of scripts that FLE had loaded, so FLE skipped them.
+	- Fix: When the game has none of FLE's functions, that list is dropped and FLE loads everything again.
 
 ## 4x Engine Simulation Speed & Save Crash Resolution
 - 4x Simulation Speed (game.speed = 4): Added a script.on_nth_tick(1, ...) hook in scenarios/open_world/control.lua (and applied via RCON) running the headless server at 240 UPS (4x speed), cutting smelting, belt saturation, and research wait times by 75%.
