@@ -17,6 +17,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from datetime import timedelta
 from pathlib import Path
 
 from factorio_rcon import RCONClient
@@ -102,7 +103,8 @@ async def mcp_server():
             await session.initialize()
 
             async def call(tool, **arguments):
-                return (await session.call_tool(tool, arguments)).content[0].text
+                limit = timedelta(minutes=2)  # or a cut connection would let it wait forever
+                return (await session.call_tool(tool, arguments, limit)).content[0].text
 
             async def read(uri):
                 return (await session.read_resource(uri)).contents[0].text
@@ -196,7 +198,7 @@ class Checkpoints(unittest.IsolatedAsyncioTestCase):
     async def test_variables_come_back(self):
         define = """
 import math
-from collections import Counter
+from collections import Counter, namedtuple
 count = 42
 ore = 'iron'
 rows = [Position(x=1, y=2), 3]
@@ -204,6 +206,8 @@ drills = {'coal': 7}
 furnace = place_entity(Prototype.StoneFurnace, position=Position(x=3, y=3))
 def double(number):
     return math.floor(number * 2)
+Spot = namedtuple('Spot', 'x y')
+spot = Spot(1, 2)
 endless = (i for i in rows)
 """
         show = "print(count, ore, rows, drills, furnace.position, double(4), Counter('aab')['a'])"
@@ -215,8 +219,8 @@ endless = (i for i in rows)
             report = await mcp.call("restore", ref="variables")
             self.assertIn(shown, await mcp.call("execute", code=show))
             self.assertIn("NameError", await mcp.call("execute", code="print(later)"))
-            self.assertIn("cannot be saved: endless.", answer)
-            self.assertIn("undefined now: endless, later.", report)
+            self.assertIn("cannot be saved: Spot, spot, endless.", answer)
+            self.assertIn("undefined now: spot, endless, later.", report)
 
         async with mcp_server() as mcp:  # and after a restart of the MCP server
             await mcp.read("fle://status")
@@ -260,6 +264,8 @@ del old
             self.assertIn("NameError", await mcp.call("execute", code="print(old)"))
             output = await mcp.call("execute", code="x, nearest = 1, 2")
             self.assertIn("Cannot redefine 'nearest'", output)
+            await mcp.call("execute", code="x = 0\nfor y in (2, 1, 0):\n    x += 1\n    1 / y")
+            self.assertIn("(3, 0)", await mcp.call("execute", code="print(x, y)"))
 
     async def test_break_and_continue_skip_the_rest_of_the_loop(self):
         code = """
@@ -280,12 +286,50 @@ for i in range(6):
         steps.append('finally')
         steps.append(i)
     steps.append('end')
+for x in range(3):
+    for y in range(3):
+        if x * y == 2:
+            break
+    else:
+        continue
+    steps.append((x, y))
+    break
 print(steps)
 """
         python = {}
         exec(code.replace("print(steps)", ""), python)
         async with mcp_server() as mcp:
             self.assertIn(str(python["steps"]), await mcp.call("execute", code=code))
+
+    async def test_functions_work_like_in_python(self):
+        define = """
+from contextlib import contextmanager
+from copy import deepcopy
+@contextmanager
+def step(name, *, times=2):
+    print('start', name, sep=': ')
+    yield deepcopy([name] * times)
+def counter():
+    count = 0
+    def add():
+        nonlocal count
+        count += 1
+        return count
+    return add
+add = counter()
+"""
+        async with mcp_server() as mcp:
+            await mcp.call("execute", code=define)
+            use = "add()\nwith step('belts') as names:\n    print(names, add())"
+            output = await mcp.call("execute", code=use)
+            self.assertIn("2: ('start', 'belts')\n3: (['belts', 'belts'], 2)", output)
+
+    async def test_exit_only_ends_the_code(self):
+        async with mcp_server() as mcp:
+            output = await mcp.call("execute", code="print('before')\nexit()\nprint('after')")
+            self.assertIn("before", output)
+            self.assertNotIn("after", output)
+            self.assertIn("still here", await mcp.call("execute", code="print('still here')"))
 
     async def test_view_code_shows_what_ran(self):
         async with mcp_server() as mcp:

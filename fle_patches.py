@@ -8,6 +8,7 @@ pyproject.toml pins the exact version: go through this file again before raising
 
 import ast
 import base64
+import builtins
 import contextlib
 import copyreg
 import ctypes
@@ -21,6 +22,7 @@ import pickle
 import re
 import select
 import socket
+import sys
 import threading
 import time
 import types
@@ -34,7 +36,7 @@ from fle.commons.models.game_state import GameState
 from fle.commons.models.serializable_function import SerializableFunction
 from fle.env import Inventory
 from fle.env.lua_manager import LuaScriptManager
-from fle.env.namespace import FactorioNamespace, wrap_for_serialization
+from fle.env.namespace import FactorioNamespace
 from fle.env.tools.agent.connect_entities import groupable_entities
 from fle.env.tools.controller import Controller
 
@@ -359,7 +361,7 @@ def _variables(namespace):
     return {
         name: value
         for name, value in {**vars(namespace), **namespace.persistent_vars}.items()
-        if not name.startswith("_")
+        if (not name.startswith("_") or name in namespace.persistent_vars)
         and name not in namespace._protected_names  # what FLE itself put there
         and getattr(value, "__module__", None) != __name__  # the batch helpers below
     }
@@ -368,10 +370,14 @@ def _variables(namespace):
 def _save_variables(namespace):
     """Pack the variables for a checkpoint. Returns (packed, names that cannot be packed).
 
-    FLE packs them too, but its is_serializable() turns down numbers, text, lists and dicts.
+    FLE's own version turns down numbers, text, lists and dicts, and a namedtuple among the
+    variables made it fail, so that commit() saved nothing.
     """
     saved, left_out = {}, []
     for name, value in _variables(namespace).items():
+        if isinstance(value, types.FunctionType) and value.__globals__ is namespace._scope:
+            if not (value.__closure__ or value.__kwdefaults__):  # it would lose those
+                value = SerializableFunction(value)  # pickle can't save functions of our own
         try:
             pickle.loads(pickle.dumps(value))  # one that fails to load would lose them all
         except Exception:
@@ -380,6 +386,8 @@ def _save_variables(namespace):
             saved[name] = value
     return pickle.dumps(saved), left_out
 
+
+fle.commons.models.game_state.filter_serializable_vars = lambda variables: {}
 
 _load_namespace = FactorioNamespace.load
 
@@ -410,73 +418,91 @@ def _load_variables(self, saved):
 FactorioNamespace.load = _load_variables
 
 
-# --- execute(): a call to a function that does not exist was skipped without an error ---
+# --- execute(): FLE did not run the code like Python does, and gave no error -------------
+#
+# It took loops, `if`, `try` and calls apart and ran the pieces itself. A call to a function
+# that does not exist was skipped, `if ...: continue` still ran the rest of the loop body, and
+# `x, y = 5, 6` was undone when x and y already existed. Now Python runs each statement.
 
-_execute_node = FactorioNamespace.execute_node
+FactorioNamespace._scope = {}  # where it runs, always the same one because functions keep it
+FactorioNamespace._change_print_to_log = lambda self, node: node  # the scope has its own print()
+builtins.exit = builtins.quit = sys.exit  # these also cut the connection to Claude Code
 
 
-def _execute_node_checked(self, node, eval_dict, parent_node=None):
-    """Run a statement, but let Python itself run a call to an unknown name.
+class _Returned(BaseException):
+    """Carries the value of a `return` outside a function, which FLE allows."""
 
-    FLE looks up the function of a call that is a statement of its own, and does nothing when
-    there is none. So `place_entitty(...)` went unnoticed, and the next line could print that
-    everything was placed. Python raises a NameError, which FLE already knows how to report.
+
+class _Rules(ast.NodeTransformer):
+    """What FLE adds to Python on purpose, for the code outside of functions and classes."""
+
+    def __init__(self, namespace):
+        self.check_name = namespace._check_protected  # raises for the names of FLE itself
+
+    def visit_Assign(self, node):
+        for target in getattr(node, "targets", None) or [node.target]:
+            for part in ast.walk(target):
+                if isinstance(part, ast.Name) and isinstance(part.ctx, ast.Store):
+                    self.check_name(part.id)
+        return node
+
+    visit_AnnAssign = visit_AugAssign = visit_Assign
+
+    def visit_FunctionDef(self, node):
+        self.check_name(node.name)
+        return node
+
+    visit_AsyncFunctionDef = visit_FunctionDef
+
+    def visit_ClassDef(self, node):
+        return node
+
+    def visit_Return(self, node):
+        value = node.value or ast.Constant(None)
+        return ast.Raise(ast.Call(ast.Name("__returned__", ast.Load()), [value], []))
+
+
+def _execute_node(self, node, eval_dict):
+    """Let Python run a statement, and store every variable that it changes.
+
+    FLE puts the stored variables back after each statement, so a change that is not stored
+    is undone.
     """
-    call = node.value if isinstance(node, ast.Expr) else None
-    function = call.func if isinstance(call, ast.Call) else None
-    if isinstance(function, ast.Name) and function.id not in eval_dict:
-        self.line_value = node.lineno
-        eval(compile(ast.Expression(call), "file", "eval"), eval_dict)
-        return True
-    return _execute_node(self, node, eval_dict, parent_node)
-
-
-# --- execute(): `x, y = 5, 6` was undone when x and y already existed -------------------
-
-
-def _execute_node_keeping_changes(self, node, eval_dict, parent_node=None):
-    """Run a statement and store every variable that it changes.
-
-    FLE puts the stored variables back after each statement, but on its own it only stores
-    what a plain `x = 5` changes. So x silently had its old value again after `x, y = 5, 6`,
-    `for x in ...`, `with ... as x` or `del x`.
-    """
-    for target in getattr(node, "targets", []):
-        for part in ast.walk(target):
-            if isinstance(part, ast.Name) and isinstance(part.ctx, ast.Store):
-                self._check_protected(part.id)  # FLE only checks a plain `x = 5`
-    if parent_node is not None:  # part of a loop, for example: the whole loop gets here too
-        return _execute_node_checked(self, node, eval_dict, parent_node)
-
-    scope = vars(self).setdefault("_scope", {})  # always the same one, for the functions
+    scope = self._scope
     scope.clear()
-    scope.update(eval_dict, print=self.log)
+    scope.update(eval_dict, print=self.log, __returned__=_Returned)
+    self.line_value = node.lineno
     try:
-        return _execute_node_checked(self, node, scope)
+        for part in ast.walk(node):
+            if isinstance(part, ast.ExceptHandler) and not part.type:
+                part.type = ast.Name("Exception", ast.Load())  # `except:` would catch _Stopped
+        node = ast.fix_missing_locations(_Rules(self).visit(node))
+        exec(compile(ast.Module([node], []), "file", "exec"), scope)
+    except _Returned as result:
+        return "RETURN", result.args[0]
     finally:  # also when the code fails or runs out of time
-        # Python itself forgets the name in `except ... as name` after the block.
-        errors = {part.name for part in ast.walk(node) if isinstance(part, ast.ExceptHandler)}
-        for name in {*eval_dict, *scope} - self._protected_names - errors:
-            if name.startswith("_"):
+        for name in {*eval_dict, *scope} - self._protected_names:
+            if name.startswith("__"):
                 continue
             if name not in scope:
                 self.persistent_vars.pop(name, None)
                 vars(self).pop(name, None)
             elif name not in eval_dict or scope[name] is not eval_dict[name]:
-                self.persistent_vars[name] = wrap_for_serialization(scope[name])
-                setattr(self, name, scope[name])
+                self.persistent_vars[name] = scope[name]
+                if not name.startswith("_"):  # those can be names of FLE's own
+                    setattr(self, name, scope[name])
         eval_dict.clear()
         eval_dict.update(scope)
+    return True
 
 
-FactorioNamespace.execute_node = _execute_node_keeping_changes
+FactorioNamespace.execute_node = _execute_node
 
 
 def _function_in_scope(namespace, function):
-    """Let a function use the variables of the code around it, like in Python.
+    """Let a function from a checkpoint use the variables of the code around it.
 
-    FLE gives it a copy of them for each call, and only takes changes back when the call is a
-    statement of its own. So `n = bump()` lost what bump() changed with `global`.
+    FLE gives it a copy of them for each call, so what it changed with `global` was lost.
     """
     code = marshal.loads(function.code_bytes)
     return types.FunctionType(code, namespace._scope, function.name, function.defaults)
@@ -484,32 +510,20 @@ def _function_in_scope(namespace, function):
 
 SerializableFunction.reconstruct = staticmethod(_function_in_scope)
 
-
-# --- execute(): `if ...: continue` still ran the rest of the loop body -------------------
-
-
-def _execute_body(self, body, eval_dict, parent_node=None):
-    """Run the statements of a block, and stop at `break`, `continue` and `return`.
-
-    FLE's version only noticed a `break` or `continue` that was a direct part of the loop. One
-    inside an `if` or `try` took effect after the rest of the loop body had run once more.
-    """
-    loop, left_by = self.loop_context, self.loop_context.state
-    if left_by != "NORMAL":
-        if body is not getattr(parent_node, "finalbody", None):
-            return False  # the `else` of a `try` that was left with break or continue
-        loop.state = "NORMAL"
-    for node in body:
-        result = self.execute_node(self._change_print_to_log(node), eval_dict, parent_node)
-        if loop.state != "NORMAL":
-            return False
-        if isinstance(result, tuple):  # `return`
-            return result
-    loop.state = left_by
-    return True
+_log = FactorioNamespace.log
 
 
-FactorioNamespace.execute_body = _execute_body
+def _log_with_line(self, *args, sep=None, end=None, flush=None):
+    """Print, and note the line of the statement that does so. In a loop that is not its first."""
+    frame = sys._getframe(1)
+    while frame and (frame.f_code.co_filename, frame.f_code.co_name) != ("file", "<module>"):
+        frame = frame.f_back
+    if frame:
+        self.line_value = frame.f_lineno
+    _log(self, *args)
+
+
+FactorioNamespace.log = _log_with_line
 
 
 # --- RCON password: FLE hardcodes "factorio", the server takes it from config/rconpw ----
@@ -696,8 +710,13 @@ def _run(instance, code):
     outcome = []
 
     def target():
+        namespace = instance.namespace
+        variables = namespace.persistent_vars
         try:
-            outcome.append(instance.namespace.eval_with_timeout(code)[2])
+            outcome.append(namespace.eval_with_timeout(code)[2])
+            # After an error FLE goes back to the values from before the failed statement. The
+            # buildings that it placed are still there, so keep what it stored about them too.
+            namespace.persistent_vars = variables
         except Exception as error:  # e.g. a syntax error in the code
             outcome.append(f"{type(error).__name__}: {error}")
         except _Stopped:
