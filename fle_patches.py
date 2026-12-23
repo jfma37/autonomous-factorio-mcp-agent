@@ -582,9 +582,10 @@ def _install_helpers(ns):
 
     scan = ns.get_entities
 
-    def get_entities(entities=set(), position=None, radius=DEFAULT_RADIUS):
-        # FLE's own default is 1000 tiles, enough to time out on a grown factory.
-        return scan(entities, position, radius)
+    def get_entities(entities=set(), position=None, radius=DEFAULT_RADIUS, prototype=None):
+        # FLE's own default is 1000 tiles, enough to time out on a grown factory. And every
+        # filter in its manual says `prototype=`, which FLE's function does not know.
+        return scan(prototype or entities, position, radius)
 
     def place_line(proto, x1, y1, x2, y2, direction=None):
         """Place one entity per tile from (x1, y1) to (x2, y2)."""

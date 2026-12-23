@@ -350,6 +350,19 @@ add = counter()
 
 
 class Entities(unittest.IsolatedAsyncioTestCase):
+    async def test_the_filter_from_the_manual_works(self):
+        code = """
+place_entity(Prototype.StoneFurnace, position=Position(x=3, y=3))
+craft_item(Prototype.IronChest)
+place_entity(Prototype.IronChest, position=Position(x=6, y=3))
+found = get_entities(prototype=Prototype.IronChest, position=Position(x=5, y=3), radius=10)
+print([entity.name for entity in found])
+"""
+        async with mcp_server() as mcp:
+            manual = await mcp.read("fle://api/manual/get_entities")
+            self.assertIn("get_entities(prototype=Prototype.IronChest, radius=10)", manual)
+            self.assertIn("(['iron-chest'],)", await mcp.call("execute", code=code))
+
     async def test_underground_belts_of_any_length(self):
         # The ends of a basic one are up to 5 tiles apart, those of an express one up to 9.
         build = """
